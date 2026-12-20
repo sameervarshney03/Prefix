@@ -1,6 +1,6 @@
 # Architecture
 
-## Implemented in Phase 1
+## Implemented through Phase 2
 
 ```mermaid
 flowchart LR
@@ -9,6 +9,8 @@ flowchart LR
   Schema --> Engine[Pure baseline cost engine]
   Catalog[Versioned official pricing snapshot] --> Schema
   Catalog --> Engine
+  Catalog --> Tiers[Task-specific quality placements]
+  Tiers --> Eligibility[Technical and quality eligibility helpers]
   Engine --> Summary[Monthly and annual presentation]
   Schema --> Store[Versioned localStorage]
   Store --> UI
@@ -16,7 +18,11 @@ flowchart LR
 
 `src/features/workloads` owns domain validation and defaults. `src/features/pricing` owns provider records and provenance. `src/lib/calculations` contains no React or browser imports. `src/lib/storage` decodes untrusted persisted data. Components own presentation; no global store is needed. A maximum of 20 workloads bounds client work. Requests are integer counts up to one billion; average tokens may be fractional. These are product limits, not provider quotas.
 
-React Hook Form owns in-progress values, including transient invalid values. Zod rejects non-finite numbers, invalid percentages, unknown provider/model pairs, excessive output and combined context overflow. Invalid drafts show field errors and suppress aggregate totals. Only valid drafts are persisted. A hydration gate prevents overwriting saved data with server defaults. Corrupt or obsolete drafts fall back safely. Storage access failures leave a functioning session.
+The Phase 2 catalogue has 18 current models across OpenAI, Anthropic, Google Gemini, Mistral AI, DeepSeek and Groq. Each record carries standard rates, rate statuses for cache/batch, context limits, source links, a check date and provider restrictions. `resolvePricing` applies OpenAI and Claude Haiku long-context thresholds to all request tokens when input crosses the model threshold. Cache, batch and off-peak rates remain informational and never enter the baseline. `scripts/generate-pricing-sources.mjs` renders PRICING_SOURCES.md from catalogue data.
+
+`src/features/models/tiers.ts` stores six task placements per model, with source, confidence and an explicit judgment note. Its helpers check task minimum capability, quality requirement, context and known output compatibility, then sort eligible alternatives by monthly cost. They are internal Phase 3 building blocks; the app does not display optimization recommendations yet. Models with an unverified output limit are excluded from alternatives, while manual baseline estimates remain possible.
+
+React Hook Form owns in-progress values, including transient invalid values. Zod rejects non-finite numbers, invalid percentages, unknown provider/model pairs, excessive output and combined context overflow. Invalid drafts show field errors and suppress aggregate totals. Only valid drafts are persisted. A hydration gate prevents overwriting saved data with server defaults. Corrupt drafts fall back safely; saved rows referencing discontinued models are removed while other valid rows remain. Storage access failures leave a functioning session.
 
 The design uses warm off-white, charcoal and emerald tokens, native controls, system typography, tabular money, visible focus and responsive grids. Motion is restricted to the interactive preview; reduced-motion preferences are respected. Recharts, shadcn, Supabase, Resend and Redis are deferred until needed.
 

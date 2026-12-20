@@ -11,7 +11,8 @@
     "test": "vitest run",
     "test:e2e": "playwright test",
     "format": "prettier --write .",
-    "format:check": "prettier --check ."
+    "format:check": "prettier --check .",
+    "docs:pricing": "node --experimental-strip-types scripts/generate-pricing-sources.mjs"
   },
   "engines": {
     "node": ">=22.16.0"

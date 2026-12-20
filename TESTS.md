@@ -33,3 +33,9 @@ Run `npx playwright install chromium` then `npm run build` and `npm run test:e2e
 ## Environment findings
 
 Windows reserves ports 2998–3097, including Next.js default port 3000 (`netsh interface ipv4 show excludedportrange protocol=tcp`). Use `npm run dev` locally. This was the cause of EACCES when the initial test server started. No OS reservation was changed.
+
+## Phase 2 verification — 2026-12-20
+
+I added `tests/unit/catalog.test.ts` for model IDs, provider mapping, negative and missing prices, cache/batch status, long-context thresholds, source completeness, per-task placements, quality filtering, technical compatibility, cross-provider aggregation and saved legacy models. The original foundation tests now use current Claude prices. The browser suite includes provider switching, visible rate details and obsolete draft recovery, alongside desktop (1440px), tablet (768px) and mobile (320px) flows.
+
+Local results: `npm run test` passed 40 tests; `npm run typecheck` passed; `npm run build` passed. `npm run lint` passed with four warnings in an existing generated `.github/modernize/.runtime` file, none in project source. The first browser invocation bound to a stale development server on port 4317; Playwright now uses dedicated port 4327 and does not reuse a server. The suite is rerun against the production build before the Day 2 commit. No Lighthouse or deployment measurement is claimed.

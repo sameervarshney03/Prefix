@@ -2,11 +2,11 @@
 
 Spend less on AI. See exactly how.
 
-I’m building Prefix, a transparent LLM API cost calculator for developers, engineering leads and founders. In Phase 1, I built local workload drafts and deterministic baseline costs for the Meterline assignment; Meterline is a fictional company.
+I’m building Prefix, a transparent LLM API cost calculator for developers, engineering leads and founders. In Phase 2, I added an 18-model catalogue across six providers, task-specific quality tiers and eligibility checks. The calculator uses these prices for local workload drafts and deterministic baseline costs. Meterline is a fictional company.
 
 ## Quick start
 
-Node.js 22.16+ and npm. No API keys, accounts or environment variables are needed in Phase 1.
+Node.js 22.16+ and npm. No API keys, accounts or environment variables are needed for the current calculator.
 
 ```sh
 npm ci
@@ -35,12 +35,13 @@ Local production screenshots (real browser captures; not deployment evidence):
 
 1. Next.js App Router renders static content on the server; only the calculator and preview need client state. This limits JavaScript while leaving room for server endpoints.
 2. A pure TypeScript engine is independent of React. The same validated calculations can later run in report endpoints and unit tests.
-3. A small official-price snapshot is more defensible than an unverified broad catalogue. Two active legacy Anthropic models are included; full current coverage comes next.
+3. I keep one typed, dated catalogue for six providers. The UI reads rates and restrictions from it; `npm run docs:pricing` regenerates PRICING_SOURCES.md from the same records. Unknown cache or batch terms do not become fake savings.
 4. React Hook Form owns editable drafts; Zod validates at the form, calculation and storage boundaries. Invalid drafts never silently become financial totals.
 5. Local storage enables a useful no-account first release. It is device-specific and not a durable backend; reports, consent and public redaction belong in Phase 5.
+6. Quality tiers are tentative, task-specific judgments with source links. Context, output limit and minimum capability checks gate later alternatives. Phase 3 will add recommendations and test quality on real workloads.
 
 ## Documentation
 
-[Architecture](ARCHITECTURE.md), [handoff and compliance](PROJECT_CONTEXT.md), [tests](TESTS.md), [price sources](PRICING_SOURCES.md), [build log](BUILD_LOG.md), [AI disclosure](RETRO.md).
+[Architecture](ARCHITECTURE.md), [handoff and compliance](PROJECT_CONTEXT.md), [tests](TESTS.md), [price sources](PRICING_SOURCES.md), [model tiers](MODEL_TIERS.md), [build log](BUILD_LOG.md), [AI disclosure](RETRO.md).
 
 No paid services, remote calls or runtime LLM usage are implemented. Do not enter sensitive workload names on shared devices. Valid drafts are stored locally; Reset replaces the draft with a blank workload.

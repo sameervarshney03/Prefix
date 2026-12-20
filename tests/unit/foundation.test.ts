@@ -5,22 +5,22 @@ import { decodeStored, encodeStored } from "@/lib/storage/workloads";
 const base = exampleWorkload();
 describe("baseline cost engine", () => {
   it("calculates monthly input", () =>
-    expect(calculateCost(base).input).toBe(180));
+    expect(calculateCost(base).input).toBe(120));
   it("calculates monthly output", () =>
-    expect(calculateCost(base).output).toBe(240));
+    expect(calculateCost(base).output).toBe(160));
   it("calculates total monthly", () =>
-    expect(calculateCost(base).monthly).toBe(420));
+    expect(calculateCost(base).monthly).toBe(280));
   it("annualizes monthly cost", () =>
-    expect(calculateCost(base).annual).toBe(5040));
+    expect(calculateCost(base).annual).toBe(3360));
   it("aggregates independent workloads", () =>
     expect(
       aggregateCosts([
         base,
-        { ...base, id: "second", modelId: "claude-haiku-4-5-20251001" },
+        { ...base, id: "second", modelId: "claude-haiku-5-5" },
       ]).monthly,
-    ).toBe(560));
+    ).toBe(294));
   it("allows zero output tokens", () =>
-    expect(calculateCost({ ...base, outputTokens: 0 }).monthly).toBe(180));
+    expect(calculateCost({ ...base, outputTokens: 0 }).monthly).toBe(120));
   it("preserves fractional token averages and sub-cent precision", () =>
     expect(
       calculateCost({
@@ -29,7 +29,7 @@ describe("baseline cost engine", () => {
         inputTokens: 1.5,
         outputTokens: 0.2,
       }).monthly,
-    ).toBeCloseTo(0.0000225, 12));
+    ).toBeCloseTo(0.000015, 12));
   it("allows zero requests", () =>
     expect(calculateCost({ ...base, requests: 0 }).monthly).toBe(0));
   it("does not apply unimplemented optimization levers", () =>
@@ -65,8 +65,9 @@ describe("input boundaries", () => {
     expect(() =>
       calculateCost({
         ...base,
-        modelId: "claude-haiku-4-5-20251001",
-        outputTokens: 64001,
+        modelId: "openai/gpt-oss-20b",
+        provider: "Groq",
+        outputTokens: 65537,
       }),
     ).toThrow());
   it("rejects duplicate workload IDs", () =>

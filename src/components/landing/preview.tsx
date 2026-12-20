@@ -3,16 +3,14 @@ import { useState } from "react";
 import { motion, useReducedMotion } from "motion/react";
 import { ArrowDownRight, ArrowUpRight } from "lucide-react";
 import { exampleWorkload } from "@/features/workloads/schema";
-import { models } from "@/features/pricing/catalog";
 import { calculateCost } from "@/lib/calculations/cost";
 import { money } from "@/lib/formatting/money";
 export function Preview() {
   const [requests, setRequests] = useState(40000);
   const reduce = useReducedMotion();
-  const costs = models.map(
-    (model) =>
-      calculateCost({ ...exampleWorkload(), requests, modelId: model.id })
-        .monthly,
+  const costs = ["claude-sonnet-5-5", "claude-haiku-5-5"].map(
+    (modelId) =>
+      calculateCost({ ...exampleWorkload(), requests, modelId }).monthly,
   );
   return (
     <motion.div
@@ -35,14 +33,14 @@ export function Preview() {
       </div>
       <div className="comparison">
         <div>
-          <span>Sonnet 4.6</span>
+          <span>Sonnet 5.5</span>
           <b>{money(costs[0])}</b>
         </div>
         <div className="bar">
           <i style={{ width: "100%" }} />
         </div>
         <div>
-          <span>Haiku 4.5</span>
+          <span>Haiku 5.5</span>
           <b>{money(costs[1])}</b>
         </div>
         <div className="bar green">

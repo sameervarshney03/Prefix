@@ -2,7 +2,7 @@
 
 ## Product and scope
 
-Prefix: “Spend less on AI. See exactly how.” Free transparent LLM cost optimizer for fictional Meterline. User development window: 19–24 Dec 2026. **Only Phase 1 implemented.**
+Prefix: “Spend less on AI. See exactly how.” Free transparent LLM cost optimizer for fictional Meterline. User development window: 19–24 Dec 2026. **Phases 1 and 2 implemented.**
 
 ## Stack and structure
 
@@ -10,11 +10,11 @@ Next.js App Router / React / strict TypeScript / Tailwind / Lucide / Motion / Re
 
 ## Completed
 
-Landing sections and anchor navigation; two verified Anthropic legacy models; multi-line manual forms with all required fields; add/remove/duplicate/collapse/reset/example; percentage controls; local persistence and corrupt-storage recovery; baseline input/output/monthly/annual math; validation; tests and CI config; all required root documentation files scaffolded.
+Landing sections and anchor navigation; 18 priced models across six providers; multi-line manual forms with all required fields; add/remove/duplicate/collapse/reset/example; percentage controls; local persistence and corrupt/obsolete-storage recovery; baseline input/output/monthly/annual math including long-context rates; task-specific quality tiers and eligibility helpers; tests and CI config; pricing and tier documentation.
 
 ## Decisions and limitations
 
-No runtime AI, backend, recommendations, model tiers, email, shared reports, deployed URL, measured Lighthouse or analytics. Optimization preferences are saved but do not change baseline spend. Prices are checked snapshots. System fonts avoid font downloads. Source-aware data structure anticipates cache/batch/context variants without implementing them. No secrets or paid services. Git history records the local work; no remote push has been made.
+No runtime AI, backend, recommendations, email, shared reports, deployed URL, measured Lighthouse or analytics. Optimization preferences are saved but do not change baseline spend. Prices are checked snapshots; unknown cache/batch terms do not enter calculations. Quality tiers are informed judgments and need real-task evaluation. System fonts avoid font downloads. No secrets or paid services. Git history records the local work.
 
 ## Run
 
@@ -22,11 +22,11 @@ No runtime AI, backend, recommendations, model tiers, email, shared reports, dep
 
 ## Assignment compliance checklist
 
-- [x] Manual multi-line input and persisted valid state (Phase 1 starter catalogue).
+- [x] Manual multi-line input and persisted valid state.
 - [x] Deterministic baseline engine and initial automated tests.
 - [x] Root file names and CI workflow created.
-- [ ] Six current providers, each flagship/mid/small where available; official price provenance.
-- [ ] Evidence-backed per-task quality tiers.
+- [x] Six current providers, each flagship/mid/small where available; official price provenance. DeepSeek and Groq currently have two applicable models each.
+- [x] Sourced per-task quality tiers, with judgment and confidence disclosed.
 - [ ] All five levers, correct interaction order, no double-counting test.
 - [ ] Results: top three options, lever chart, monthly optimized spend, annual savings.
 - [ ] Above $1,000/month savings CTA; below $50/month honest price-drop signup.
@@ -43,4 +43,4 @@ No runtime AI, backend, recommendations, model tiers, email, shared reports, dep
 
 ## Exact next phase
 
-Phase 2 only: research current official pricing/status for all six providers; add model coverage and versioned rules with eligibility constraints; verify cache/batch/context exceptions; create sourced per-task quality tiers and document judgments; test catalogue consistency, thresholds and provider constraints. Do not build recommendations until Phase 3. I'll record my actual hours and reflections and make meaningful commits during the development window.
+Phase 3: build an ordered optimization ledger using the eligibility helpers; model switching comes before caching, batch, routing and the explicitly assumed committed-capacity discount. Prevent double-counting, show the top three options and explain every assumption. I will evaluate quality tiers on task samples before treating a switch as safe. I still need to record my Day 2 hours and personal learning in BUILD_LOG.md.

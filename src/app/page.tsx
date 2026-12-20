@@ -8,7 +8,7 @@ import {
 } from "lucide-react";
 import { Preview, ExampleLink } from "@/components/landing/preview";
 import { Calculator } from "@/components/calculator/calculator";
-import { models } from "@/features/pricing/catalog";
+import { models, providers } from "@/features/pricing/catalog";
 const faqs = [
   [
     "Is my data stored?",
@@ -16,7 +16,7 @@ const faqs = [
   ],
   [
     "How accurate is this?",
-    "The baseline uses your token volumes and published standard API rates. Actual invoices may include reasoning, tools, retries, taxes, regional premiums or negotiated discounts. Prices were checked on 19 December 2026; always confirm them before a purchasing decision.",
+    "The baseline uses your token volumes and published API rates. Actual invoices may include reasoning, tools, retries, taxes, regional premiums or negotiated discounts. Prices were checked on 20 December 2026; always confirm them before a purchasing decision.",
   ],
   [
     "Will a cheaper model work just as well?",
@@ -91,22 +91,16 @@ export default function Home() {
           <div className="container">
             <div>
               <span className="eyebrow">ONE CLEAR VIEW OF YOUR STACK</span>
-              <p>Starting small. Building toward six providers.</p>
+              <p>Six providers. One transparent baseline.</p>
             </div>
             <div className="providers">
-              <span className="active-provider">
-                Anthropic <small>2 models live</small>
-              </span>
-              {[
-                "OpenAI",
-                "Google Gemini",
-                "Mistral",
-                "DeepSeek",
-                "Groq / Together",
-              ].map((p) => (
-                <span key={p}>
+              {providers.map((p) => (
+                <span key={p} className="active-provider">
                   {p}
-                  <small>Planned</small>
+                  <small>
+                    {models.filter((model) => model.provider === p).length}{" "}
+                    models live
+                  </small>
                 </span>
               ))}
             </div>
@@ -218,9 +212,8 @@ export default function Home() {
                 should be able to reproduce it yourself.
               </p>
               <p className="fine">
-                USD, standard global API text rates. No discounts applied. These
-                two active legacy models are a starter catalogue, not the
-                complete current model lineup.
+                USD, standard paid API text rates. No discounts applied. The
+                catalogue is a checked snapshot, not a live price feed.
               </p>
             </div>
             <div>
@@ -250,7 +243,10 @@ export default function Home() {
                           rel="noreferrer"
                         >
                           {m.contextLimit.toLocaleString("en-US")} context /{" "}
-                          {m.outputLimit.toLocaleString("en-US")} output limit ↗
+                          {m.outputLimit === null
+                            ? "output limit unverified"
+                            : `${m.outputLimit.toLocaleString("en-US")} output limit`}{" "}
+                          ↗
                         </a>
                       </small>
                     </div>
@@ -260,7 +256,7 @@ export default function Home() {
                   </div>
                 ))}
                 <p className="fine">
-                  ¹ USD per million tokens. Checked 19 Dec 2026. Context
+                  ¹ USD per million tokens. Checked 20 Dec 2026. Context
                   includes input and output. Include billable thinking in
                   output. Excludes tools, taxes, residency premiums and
                   negotiated pricing.
@@ -302,7 +298,7 @@ export default function Home() {
         </div>
         <div>
           <span>A project by Meterline</span>
-          <p>Fictional company · Assignment build · Phase 1</p>
+          <p>Fictional company · Assignment build · Phase 2</p>
         </div>
         <a href="#methodology">
           Built on transparent math <ArrowUpRight size={14} />

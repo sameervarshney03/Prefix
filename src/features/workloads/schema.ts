@@ -39,11 +39,11 @@ export const workloadSchema = z
         message: "Choose a supported provider and model",
       });
     else {
-      if (value.outputTokens > model.outputLimit)
+      if (model.outputLimit !== null && value.outputTokens > model.outputLimit)
         ctx.addIssue({
           code: "custom",
           path: ["outputTokens"],
-          message: `Maximum output is ${model.outputLimit.toLocaleString()} tokens`,
+          message: `Maximum output is ${model.outputLimit?.toLocaleString()} tokens`,
         });
       if (value.inputTokens + value.outputTokens > model.contextLimit)
         ctx.addIssue({
@@ -69,7 +69,7 @@ export function exampleWorkload(id = "initial"): Workload {
     id,
     name: "Customer support assistant",
     provider: "Anthropic",
-    modelId: models[0].id,
+    modelId: "claude-sonnet-5-5",
     requests: 40_000,
     inputTokens: 1500,
     outputTokens: 400,

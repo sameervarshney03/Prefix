@@ -19,15 +19,15 @@ for (const [label, width, height] of [
       page.getByRole("button", { name: "Load example" }),
     ).toBeEnabled();
     await page.getByRole("link", { name: "Try an example" }).click();
-    await expect(page.getByLabel("Cost summary")).toContainText("$420.00");
+    await expect(page.getByLabel("Cost summary")).toContainText("$280.00");
     await page.getByLabel("Requests / month", { exact: true }).fill("10000");
-    await expect(page.getByLabel("Cost summary")).toContainText("$105.00");
+    await expect(page.getByLabel("Cost summary")).toContainText("$70.00");
     await page.reload();
     await expect(
       page.getByLabel("Requests / month", { exact: true }),
     ).toHaveValue("10000");
     await page.getByRole("button", { name: "Duplicate workload 1" }).click();
-    await expect(page.getByLabel("Cost summary")).toContainText("$210.00");
+    await expect(page.getByLabel("Cost summary")).toContainText("$140.00");
     await page.getByRole("button", { name: "Remove workload 2" }).click();
     await page
       .getByLabel("Repeated input prefix (%)", { exact: true })
@@ -90,7 +90,7 @@ test("blocked storage keeps calculator functional", async ({ page }) => {
   await expect(
     page.getByText("Could not save on this device.", { exact: false }),
   ).toBeVisible();
-  await expect(page.getByLabel("Cost summary")).toContainText("$420.00");
+  await expect(page.getByLabel("Cost summary")).toContainText("$280.00");
 });
 
 test("keyboard controls, model changes, help and source navigation", async ({
@@ -104,8 +104,8 @@ test("keyboard controls, model changes, help and source navigation", async ({
   await page.getByRole("button", { name: "Load example" }).click();
   await page
     .getByLabel("Model", { exact: true })
-    .selectOption("claude-haiku-4-5-20251001");
-  await expect(page.getByLabel("Cost summary")).toContainText("$140.00");
+    .selectOption("claude-haiku-5-5");
+  await expect(page.getByLabel("Cost summary")).toContainText("$14.00");
   const slider = page.getByLabel("Repeated prefix slider");
   await slider.focus();
   await page.keyboard.press("ArrowRight");
@@ -134,9 +134,61 @@ test("keyboard controls, model changes, help and source navigation", async ({
   for (const anchor of anchors)
     await expect(page.locator(anchor!)).toHaveCount(1);
   await expect(
-    page.getByRole("link", { name: "Claude Sonnet 4.6 ↗", exact: true }),
+    page.getByRole("link", { name: "Claude Sonnet 5.5 ↗", exact: true }),
   ).toHaveAttribute(
     "href",
     "https://platform.claude.com/docs/en/about-claude/pricing",
   );
+});
+
+test("provider switch resets model and shows verified rate details", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "Load example" }).click();
+  await page.getByLabel("Provider", { exact: true }).selectOption("Groq");
+  await expect(page.getByLabel("Model", { exact: true })).toHaveValue(
+    "openai/gpt-oss-120b",
+  );
+  await expect(page.getByLabel("Cost summary")).toContainText("$31.16");
+  await expect(page.locator(".rate-note")).toContainText("131,072 context");
+  await expect(
+    page.getByRole("link", { name: "Official pricing" }),
+  ).toHaveAttribute("href", "https://console.groq.com/docs/models");
+  await page.getByLabel("Provider", { exact: true }).selectOption("OpenAI");
+  await expect(page.getByLabel("Model", { exact: true })).toHaveValue(
+    "gpt-6.3-astra",
+  );
+  await expect(page.getByLabel("Cost summary")).toContainText("$1,120.00");
+});
+
+test("saved legacy model does not break calculator", async ({ page }) => {
+  await page.addInitScript(() =>
+    localStorage.setItem(
+      "prefix.workloads.v1",
+      JSON.stringify({
+        version: 1,
+        workloads: [
+          {
+            id: "old",
+            name: "Old workload",
+            provider: "Anthropic",
+            modelId: "claude-sonnet-4-6",
+            requests: 100,
+            inputTokens: 1000,
+            outputTokens: 100,
+            task: "Chat",
+            quality: "Good enough is fine",
+            prefixPercent: 0,
+            batchPercent: 0,
+          },
+        ],
+      }),
+    ),
+  );
+  await page.goto("/");
+  await expect(
+    page.getByRole("status").filter({ hasText: "Invalid saved draft" }),
+  ).toBeVisible();
+  await expect(page.getByLabel("Cost summary")).toContainText("$0.00");
 });

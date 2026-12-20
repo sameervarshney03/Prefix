@@ -7,7 +7,14 @@ import {
   qualities,
   type WorkloadForm,
 } from "@/features/workloads/schema";
-import { models } from "@/features/pricing/catalog";
+import {
+  models,
+  providers,
+  resolvePricing,
+  type Rate,
+} from "@/features/pricing/catalog";
+const rateLabel = (rate: Rate) =>
+  rate.status === "paid" ? `$${rate.amount}` : rate.status;
 export function WorkloadRow({
   form,
   index,
@@ -30,6 +37,15 @@ export function WorkloadRow({
     control,
   } = form;
   const row = useWatch({ control, name: `workloads.${index}` });
+  const selectedModel = models.find(
+    (model) => model.id === row.modelId && model.provider === row.provider,
+  );
+  const currentRates = selectedModel
+    ? resolvePricing(
+        selectedModel,
+        Number.isFinite(row.inputTokens) ? row.inputTokens : 0,
+      )
+    : null;
   const prefix = `workload-${row.id}`;
   const error = errors.workloads?.[index];
   const numeric = (
@@ -125,9 +141,20 @@ export function WorkloadRow({
             <label htmlFor={`${prefix}-provider`}>Provider</label>
             <select
               id={`${prefix}-provider`}
-              {...register(`workloads.${index}.provider`)}
+              {...register(`workloads.${index}.provider`, {
+                onChange: (event) => {
+                  const next = models.find(
+                    (model) => model.provider === event.target.value,
+                  );
+                  if (next)
+                    form.setValue(`workloads.${index}.modelId`, next.id, {
+                      shouldValidate: true,
+                      shouldDirty: true,
+                    });
+                },
+              })}
             >
-              {[...new Set(models.map((m) => m.provider))].map((p) => (
+              {providers.map((p) => (
                 <option key={p}>{p}</option>
               ))}
             </select>
@@ -146,7 +173,10 @@ export function WorkloadRow({
                   </option>
                 ))}
             </select>
-            <span className="fine">Verified starter models · legacy</span>
+            <span className="fine">
+              {models.filter((model) => model.provider === row.provider).length}{" "}
+              available models
+            </span>
           </div>
           {numeric(
             "requests",
@@ -199,7 +229,7 @@ export function WorkloadRow({
               Optimization inputs <span className="pill">Saved for later</span>
             </div>
             <p className="fine">
-              These preferences do not change your Phase 1 baseline cost.
+              These preferences do not change your baseline cost yet.
             </p>
             {(["prefixPercent", "batchPercent"] as const).map((field, i) => (
               <div key={field} className="percentage">
@@ -245,11 +275,27 @@ export function WorkloadRow({
             ))}
           </div>
         </div>
-        <div className="rate-note">
-          {models.find((m) => m.id === row.modelId)?.input} USD input /{" "}
-          {models.find((m) => m.id === row.modelId)?.output} USD output per 1M
-          tokens · <a href="#methodology">Source & limits ↗</a>
-        </div>
+        {selectedModel && currentRates && (
+          <div className="rate-note">
+            ${currentRates.input} input / ${currentRates.output} output per 1M
+            tokens
+            {currentRates.longContext ? " · Long-context tier" : ""}
+            <br />
+            {selectedModel.contextLimit.toLocaleString("en-US")} context ·{" "}
+            {selectedModel.outputLimit === null
+              ? "Output limit unverified"
+              : `${selectedModel.outputLimit.toLocaleString("en-US")} max output`}
+            <br />
+            Cache read: {rateLabel(selectedModel.cache.read)} · Batch:{" "}
+            {selectedModel.batch.availability === "available"
+              ? "available"
+              : "unverified"}{" "}
+            · Checked {selectedModel.checked} ·{" "}
+            <a href={selectedModel.source} target="_blank" rel="noreferrer">
+              Official pricing ↗
+            </a>
+          </div>
+        )}
       </div>
     </article>
   );

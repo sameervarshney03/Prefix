@@ -1,4 +1,4 @@
-import { getModel } from "@/features/pricing/catalog";
+import { getModel, resolvePricing } from "@/features/pricing/catalog";
 import {
   workloadSchema,
   workloadsSchema,
@@ -7,10 +7,11 @@ import {
 export function calculateCost(raw: Workload) {
   const workload = workloadSchema.parse(raw);
   const model = getModel(workload.modelId);
+  const rates = resolvePricing(model, workload.inputTokens);
   const input =
-    (workload.requests * workload.inputTokens * model.input) / 1_000_000;
+    (workload.requests * workload.inputTokens * rates.input) / 1_000_000;
   const output =
-    (workload.requests * workload.outputTokens * model.output) / 1_000_000;
+    (workload.requests * workload.outputTokens * rates.output) / 1_000_000;
   return {
     input,
     output,

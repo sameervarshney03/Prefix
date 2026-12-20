@@ -39,10 +39,14 @@ export function Calculator() {
         const raw = localStorage.getItem(storageKey);
         const stored = decodeStored(raw);
         if (stored) reset({ workloads: stored });
+        const originalCount =
+          stored && raw ? JSON.parse(raw).workloads?.length : 0;
         setStorageMessage(
           raw && !stored
             ? "Invalid saved draft recovered. Start a new workload below."
-            : "Saved on this device only",
+            : stored && originalCount > stored.length
+              ? "Saved draft loaded. Unavailable models were removed."
+              : "Saved on this device only",
         );
       } catch {
         setStorageMessage(
@@ -85,7 +89,7 @@ export function Calculator() {
           <h2>Start with what you spend.</h2>
           <p>Add your workloads. See the cost of every token.</p>
         </div>
-        <span className="pill">Baseline calculator · Phase 1</span>
+        <span className="pill">18 models · 6 providers</span>
       </div>
       <div className="calculator-grid">
         <div>

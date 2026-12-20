@@ -5,3 +5,11 @@
 **Learned:** I learned how localStorage keeps my form data after a page refresh. I also understood why we check inputs to prevent invalid calculations, and why keeping the cost calculation code separate from the UI makes it easier to test and reuse.
 **Stuck on:** Browser tests exposed a Tailwind class-name collision that hid the workload toggle. Renaming the class fixed it. Windows also reserved port 3000, so the app now uses port 4317.
 **Tomorrow:** I'll research current models across all six providers, document their pricing constraints and build evidence-backed quality tiers.
+
+## Day 2 — 2026-12-20
+
+**Hours worked:**
+**Shipped today:** I added a dated 18-model catalogue for six providers, long-context pricing rules, task-specific quality tiers, eligibility helpers and calculator integration. I generated pricing notes from the catalogue and added unit and browser coverage for provider switching and old saved models.
+**Learned:**
+**Stuck on:** The browser suite initially attached to an old development server on the same port. I gave Playwright a dedicated production port and reran it against the current build.
+**Tomorrow:** I'll start Phase 3's ordered savings calculations and test model choices on representative prompts.
