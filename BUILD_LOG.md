@@ -8,8 +8,8 @@
 
 ## Day 2 — 2026-12-20
 
-**Hours worked:**
+**Hours worked:** 1.30 hours
 **Shipped today:** I added a dated 18-model catalogue for six providers, long-context pricing rules, task-specific quality tiers, eligibility helpers and calculator integration. I generated pricing notes from the catalogue and added unit and browser coverage for provider switching and old saved models.
-**Learned:**
+**Learned:** I learned that comparing LLMs based on token prices alone can lead to misleading recommendations. Context window limits, long-context pricing, task-specific capabilities and provider restrictions all affect whether a cheaper model is actually suitable. I also understood why maintaining a centralized pricing catalogue and generating documentation from it helps prevent inconsistencies.
 **Stuck on:** The browser suite initially attached to an old development server on the same port. I gave Playwright a dedicated production port and reran it against the current build.
 **Tomorrow:** I'll start Phase 3's ordered savings calculations and test model choices on representative prompts.
