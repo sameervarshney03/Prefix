@@ -14,6 +14,7 @@ tmp/
 coverage/
 *.log
 blob-report/
+.github/modernize/.runtime/
 playwright/.cache/
 
 # Local credentials and operating-system files

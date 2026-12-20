@@ -18,7 +18,7 @@ No runtime AI, backend, recommendations, email, shared reports, deployed URL, me
 
 ## Run
 
-`npm ci`; `npm run dev` (Windows reserves port 3000). Checks: `npm run lint`, `npm run typecheck`, `npm run test`, `npm run build`, `npm run test:e2e`. Browser install: `npx playwright install chromium`. Verification: 30 unit cases and 6 browser tests passed; lint, strict typecheck and production build passed. Three screenshots saved under docs/screenshots. Details: TESTS.md.
+`npm ci`; `npm run dev` (Windows reserves port 3000). Checks: `npm run lint`, `npm run typecheck`, `npm run test`, `npm run build`, `npm run test:e2e`. Browser install: `npx playwright install chromium`. Verification on 2026-12-20: 40 unit cases and 8 production browser tests passed; lint, strict typecheck and production build passed. Three Phase 1 screenshots remain under docs/screenshots. Details: TESTS.md.
 
 ## Assignment compliance checklist
 

@@ -8,6 +8,7 @@ export default defineConfig([
     ".next/**",
     "playwright-report/**",
     "test-results/**",
+    ".github/modernize/.runtime/**",
     "next-env.d.ts",
   ]),
 ]);

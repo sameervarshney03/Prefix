@@ -49,7 +49,11 @@ describe("verified catalogue", () => {
       validateCatalog([
         {
           ...models[0],
-          batch: { ...models[0].batch, availability: "available" },
+          batch: {
+            ...models[0].batch,
+            input: unknown,
+            availability: "available",
+          },
         },
       ]),
     ).toThrow();
@@ -63,6 +67,10 @@ describe("verified catalogue", () => {
       "unknown",
     );
     expect(getModel("claude-sonnet-5-5").batch.input).toEqual(paid(1));
+    expect(getModel("claude-fable-5-2").cache.read).toEqual(paid(0.2));
+    expect(getModel("gpt-6.2-sol").cache.longRead).toEqual(paid(0.2));
+    expect(getModel("gpt-6-luna").batch.input).toEqual(paid(0.05));
+    expect(getModel("gemini-4-hydrogen").batch.output).toEqual(paid(3.75));
     expect(getModel("deepseek-flash").batch.availability).toBe("unknown");
   });
   it("applies strict long-context thresholds and all-token rates", () => {

@@ -25,6 +25,11 @@ export interface ModelPrice {
     read: Rate;
     write: Rate;
     storage: Rate;
+    extendedWrite?: Rate;
+    extendedDuration?: string;
+    longRead?: Rate;
+    longWrite?: Rate;
+    longExtendedWrite?: Rate;
     minimumTokens: number | null;
     duration: string;
     eligibility: string;
@@ -130,11 +135,23 @@ const openai = (
     {
       cache: {
         read: paid(read),
-        write: unknown,
+        write: paid(input * 1.25),
+        extendedWrite: paid(input * 2.5),
+        extendedDuration: "12 hours",
+        longRead: paid(read * 2),
+        longWrite: paid(input * 2.5),
+        longExtendedWrite: paid(input * 5),
         storage: unknown,
-        minimumTokens: null,
-        duration: "Provider-managed",
-        eligibility: "Cache-hit reads only; no assumed hit rate.",
+        minimumTokens: 1024,
+        duration: "30 minutes",
+        eligibility:
+          "Cache-hit reads only, after 1,024 visible input tokens; no assumed hit rate. See https://developers.openai.com/api/docs/guides/prompt-caching.",
+      },
+      batch: {
+        input: paid(input / 2),
+        output: paid(output / 2),
+        availability: "available",
+        eligibility: "Batch API only; short-context rate shown.",
       },
       longContext: {
         inputThreshold: 272_000,
@@ -169,11 +186,20 @@ const anthropic = (
       cache: {
         read: paid(read),
         write: paid(write),
+        extendedWrite: paid(input * 2),
+        extendedDuration: "1 hour",
+        ...(longContext
+          ? {
+              longRead: paid(longContext.input * 0.1),
+              longWrite: paid(longContext.input * 1.25),
+              longExtendedWrite: paid(longContext.input * 2),
+            }
+          : {}),
         storage: unsupported,
-        minimumTokens: null,
+        minimumTokens: 512,
         duration: "5 minutes",
         eligibility:
-          "Explicit cache. Minimum cacheable length varies by model and request mode; verify before using savings.",
+          "Explicit cache; minimum 512 tokens. See https://platform.claude.com/docs/en/build-with-claude/prompt-caching.",
       },
       batch: {
         input: paid(input / 2),
@@ -210,6 +236,12 @@ const google = (
         minimumTokens: null,
         duration: "Provider-managed",
         eligibility: "Implicit cache hits only; no guaranteed hit rate.",
+      },
+      batch: {
+        input: paid(input / 2),
+        output: paid(output / 2),
+        availability: "available",
+        eligibility: "Paid-tier asynchronous Batch API only.",
       },
     },
   );
@@ -295,17 +327,17 @@ export const models: readonly ModelPrice[] = [
     "Claude Fable",
     8,
     40,
-    0.8,
+    0.2,
     10,
   ),
-  anthropic("claude-opus-5-5", "Claude Opus 5.5", "Claude Opus", 4, 20, 0.4, 5),
+  anthropic("claude-opus-5-5", "Claude Opus 5.5", "Claude Opus", 4, 20, 0.2, 5),
   anthropic(
     "claude-sonnet-5-5",
     "Claude Sonnet 5.5",
     "Claude Sonnet",
     2,
     10,
-    0.2,
+    0.1,
     2.5,
   ),
   anthropic(
@@ -409,12 +441,16 @@ export function validateCatalog(catalog: readonly ModelPrice[] = models): void {
     for (const rate of [
       item.cache.read,
       item.cache.write,
+      item.cache.extendedWrite,
+      item.cache.longRead,
+      item.cache.longWrite,
+      item.cache.longExtendedWrite,
       item.cache.storage,
       item.batch.input,
       item.batch.output,
     ]) {
       if (
-        rate.status === "paid" &&
+        rate?.status === "paid" &&
         (!Number.isFinite(rate.amount) || rate.amount < 0)
       )
         throw new Error(`Invalid variant price: ${item.id}`);
@@ -435,3 +471,4 @@ export function validateCatalog(catalog: readonly ModelPrice[] = models): void {
       throw new Error(`Missing batch prices: ${item.id}`);
   }
 }
+validateCatalog();

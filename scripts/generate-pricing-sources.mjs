@@ -25,6 +25,14 @@ for (const provider of providers) {
     lines.push(
       `  - Cache read: ${rate(model.cache.read)}; cache write: ${rate(model.cache.write)}; cache storage: ${rate(model.cache.storage)} per 1M tokens where applicable. Minimum cacheable tokens: ${model.cache.minimumTokens ?? "unknown"}. Duration: ${model.cache.duration}. ${model.cache.eligibility}`,
     );
+    if (model.cache.extendedWrite)
+      lines.push(
+        `  - Extended cache write: ${rate(model.cache.extendedWrite)} per 1M tokens; duration: ${model.cache.extendedDuration}.`,
+      );
+    if (model.cache.longRead)
+      lines.push(
+        `  - Long-context cache rates: read ${rate(model.cache.longRead)}, ${model.cache.duration} write ${rate(model.cache.longWrite)}, ${model.cache.extendedDuration} write ${rate(model.cache.longExtendedWrite)} per 1M tokens when the long-context threshold is crossed.`,
+      );
     lines.push(
       `  - Batch input: ${rate(model.batch.input)}; batch output: ${rate(model.batch.output)} per 1M tokens; availability: ${model.batch.availability}. ${model.batch.eligibility}`,
     );
@@ -41,7 +49,7 @@ lines.push(
   "",
   "The baseline uses paid synchronous input and output prices, with long-context rules when applicable. It does not assume cache hits, batch eligibility, off-peak timing, free quotas, or negotiated discounts. Unknown and unsupported are separate states, not $0. Pricing and technical limits come from the TypeScript catalogue; this document is generated from that same file.",
   "",
-  "DeepSeek publishes lower off-peak rates, but the baseline uses its peak rate because a monthly workload does not specify request timing. Mistral output limits were not verified; those models are available for a manual baseline but excluded from alternative eligibility until I can confirm the limit. Groq has only two current pay-as-you-go general models in this snapshot. Google’s implicit cache discounts are not guaranteed. Minimum cache length is left unknown where model-specific rules were not verified.",
+  "DeepSeek publishes lower off-peak rates, but the baseline uses its peak rate because a monthly workload does not specify request timing. Mistral output limits were not verified; those models are available for a manual baseline but excluded from alternative eligibility until I can confirm the limit. Groq has only two current pay-as-you-go general models in this snapshot. Google’s implicit cache discounts are not guaranteed. Google has announced a Gemini 4 caching price change for 2027-01-12, so these cache terms must be refreshed then. Minimum cache length is left unknown where model-specific rules were not verified.",
   "",
 );
 writeFileSync(
