@@ -226,10 +226,11 @@ export function WorkloadRow({
           </div>
           <div className="full opportunity-fields">
             <div className="opportunity-title">
-              Optimization inputs <span className="pill">Saved for later</span>
+              Optimization inputs <span className="pill">Used in analysis</span>
             </div>
             <p className="fine">
-              These preferences do not change your baseline cost yet.
+              These inputs shape the savings analysis. They do not change your
+              current list-price baseline.
             </p>
             {(["prefixPercent", "batchPercent"] as const).map((field, i) => (
               <div key={field} className="percentage">

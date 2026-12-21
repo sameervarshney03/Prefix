@@ -7,6 +7,7 @@ import {
   formSchema,
   exampleWorkload,
   emptyWorkload,
+  type Workload,
   type WorkloadForm,
 } from "@/features/workloads/schema";
 import {
@@ -17,6 +18,7 @@ import {
 import { aggregateCosts } from "@/lib/calculations/cost";
 import { money } from "@/lib/formatting/money";
 import { WorkloadRow } from "./workload-row";
+import { ResultsDashboard } from "@/components/results/results-dashboard";
 export function Calculator() {
   const form = useForm<WorkloadForm>({
     resolver: zodResolver(formSchema),
@@ -32,7 +34,16 @@ export function Calculator() {
   const parsed = formSchema.safeParse(values);
   const total = parsed.success ? aggregateCosts(parsed.data.workloads) : null;
   const [ready, setReady] = useState(false);
+  const [analysis, setAnalysis] = useState<{
+    id: number;
+    workloads: Workload[];
+  } | null>(null);
   const [storageMessage, setStorageMessage] = useState("Loading local draft…");
+  const analysisCurrent =
+    analysis &&
+    parsed.success &&
+    JSON.stringify(analysis.workloads) ===
+      JSON.stringify(parsed.data.workloads);
   useEffect(() => {
     const timer = setTimeout(() => {
       try {
@@ -195,11 +206,48 @@ export function Calculator() {
             How this is calculated ↗
           </a>
           <p className="fine">
-            Excludes taxes, tool charges and discounts. Optimization
-            recommendations arrive in Phase 3.
+            Excludes taxes, tool charges and existing discounts. Analyze to
+            compare eligible strategies.
           </p>
+          <button
+            type="button"
+            className="button analyze-button"
+            disabled={!ready || !parsed.success}
+            onClick={() => {
+              if (!parsed.success) return;
+              setAnalysis((current) => ({
+                id: (current?.id ?? 0) + 1,
+                workloads: parsed.data.workloads,
+              }));
+              setTimeout(
+                () =>
+                  document
+                    .getElementById("results")
+                    ?.scrollIntoView({ behavior: "smooth" }),
+                0,
+              );
+            }}
+          >
+            Analyze savings ↗
+          </button>
         </aside>
       </div>
+      {analysis && !analysisCurrent && (
+        <p className="analysis-stale" role="status">
+          Workload inputs changed. Analyze savings again to refresh the results.
+        </p>
+      )}
+      {analysisCurrent && (
+        <ResultsDashboard
+          key={analysis.id}
+          initialWorkloads={analysis.workloads}
+          onEdit={() =>
+            document
+              .getElementById("calculator")
+              ?.scrollIntoView({ behavior: "smooth" })
+          }
+        />
+      )}
     </section>
   );
 }

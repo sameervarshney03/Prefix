@@ -12,7 +12,7 @@ import { models, providers } from "@/features/pricing/catalog";
 const faqs = [
   [
     "Is my data stored?",
-    "Valid workloads are saved in this browser’s local storage, so you can return to them. No workload data is sent to a backend in Phase 1. Reset replaces your draft with a blank workload. Avoid entering sensitive information in workload names.",
+    "Valid workloads are saved in this browser’s local storage, so you can return to them. The current analysis runs locally; no workload data is sent to a backend. Reset replaces your draft with a blank workload. Avoid entering sensitive information in workload names.",
   ],
   [
     "How accurate is this?",
@@ -20,11 +20,11 @@ const faqs = [
   ],
   [
     "Will a cheaper model work just as well?",
-    "Not necessarily. The example compares token prices, not quality. Task-specific model recommendations and trade-offs are planned for Phase 3 and should be tested on your own evaluation set.",
+    "Not necessarily. The example compares token prices, not quality. The analysis checks task-specific tiers and technical limits, but every model change should be tested on your own prompts.",
   ],
   [
     "Do I need an API key or account?",
-    "No. The Phase 1 calculator runs locally and needs neither an account nor an API key.",
+    "No. The calculator and savings analysis run locally and need neither an account nor an API key.",
   ],
   [
     "Can I share or email my report?",
@@ -136,7 +136,7 @@ export default function Home() {
                 icon: SlidersHorizontal,
                 title: "Find your next move",
                 text: "Explore model fit, caching and other savings opportunities.",
-                label: "03 · PLANNED FOR PHASE 3",
+                label: "03 · AVAILABLE NOW",
               },
             ].map(({ icon: Icon, title, text, label }) => (
               <article key={title}>
@@ -158,10 +158,10 @@ export default function Home() {
         <section className="section container" id="opportunities">
           <div className="section-heading">
             <div>
-              <span className="eyebrow">THE NEXT LAYER</span>
+              <span className="eyebrow">THE SAVINGS LEVERS</span>
               <h2>Five ways to rethink spend.</h2>
             </div>
-            <span className="pill">Planned · Phase 3</span>
+            <span className="pill">Modeled in your analysis</span>
           </div>
           <div className="opportunities">
             {[
@@ -298,7 +298,7 @@ export default function Home() {
         </div>
         <div>
           <span>A project by Meterline</span>
-          <p>Fictional company · Assignment build · Phase 2</p>
+          <p>Fictional company · Assignment build · Phase 3</p>
         </div>
         <a href="#methodology">
           Built on transparent math <ArrowUpRight size={14} />
