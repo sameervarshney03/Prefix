@@ -12,7 +12,7 @@ Run `npm run test`. `tests/unit/foundation.test.ts` currently contains 30 test c
 - Unknown provider/model pair, combined context overflow, model output limit and duplicate IDs.
 - Valid storage round trip; missing, malformed, null, wrong-version and empty storage recovery; invalid stored numbers.
 
-These are Phase 1 tests. They do not satisfy the final optimization non-double-counting test or two LLM output validation tests, which belong to Phases 3 and 4.
+These are Phase 1 foundation tests. The Phase 3 optimization tests below now cover double-counting. The two LLM-output validation tests belong to Phase 4.
 
 ## Browser tests
 
@@ -39,3 +39,9 @@ Windows reserves ports 2998–3097, including Next.js default port 3000 (`netsh 
 I added `tests/unit/catalog.test.ts` for model IDs, provider mapping, negative and missing prices, cache/batch status, long-context thresholds, source completeness, per-task placements, quality filtering, technical compatibility, cross-provider aggregation and saved legacy models. The original foundation tests now use current Claude prices. The browser suite includes provider switching, visible rate details and obsolete draft recovery, alongside desktop (1440px), tablet (768px) and mobile (320px) flows.
 
 Local results: `npm run test` passed 40 tests; `npm run typecheck`, `npm run build` and `npm run lint` passed without errors or lint warnings. The first browser invocation bound to a stale development server on port 4317; Playwright now uses dedicated port 4327 and does not reuse a server. The production browser suite passed all eight cases at desktop, tablet and mobile widths. No Lighthouse or deployment measurement is claimed.
+
+## Phase 3 verification — 2026-12-21
+
+I added `tests/unit/optimization.test.ts` for complete-strategy selection, a synthetic $1,000→$600→$500→$450 reconciliation, model quality and context restrictions, cold cache writes, cache break-even math, unsupported prices, batch-only and cache-plus-batch cases, replacement/routing exclusivity, multi-workload aggregation, decimal precision, zero spend, CTA boundaries and repeated deterministic calculations. The real-catalogue tests include a matrix of quality, prefix and batch settings. `tests/e2e/results.spec.ts` covers the analyze flow at 1920×1080, 1440×900, 1024×768, 768×1024, 390×844 and 360×800, plus synchronized simulator values, multiple workloads, editing and threshold messages.
+
+The Day 3 local result is 62 unit tests and 17 production browser tests passed. Lint, strict type checking and production build passed. Results screenshots were captured for visual review; no horizontal overflow, page errors or console errors were observed in the six new viewport cases. Formatting passed. GitHub Actions status should be checked against the run for the pushed commit.

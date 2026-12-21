@@ -33,7 +33,7 @@ His move to a newer model generation coincided with lower expenditure even thoug
 
 ### Impact on product decisions
 
-I plan to evaluate cache benefits and their costs for each model, explain quality trade-offs using task-specific evidence, and be honest when an already-efficient workload has little to save. His concern about output quality also suggests value in side-by-side model comparisons. These are product directions, not features I claim to have shipped.
+I used this feedback to evaluate cache benefits and costs for each model, explain quality trade-offs with task-specific evidence, and say plainly when a workload has little to save. His concern about output quality also suggests a future live side-by-side prompt comparison; I have not built that feature.
 
 ## Conversation 2
 

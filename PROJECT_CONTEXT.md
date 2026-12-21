@@ -2,7 +2,7 @@
 
 ## Product and scope
 
-Prefix: “Spend less on AI. See exactly how.” Free transparent LLM cost optimizer for fictional Meterline. User development window: 19–24 Dec 2026. **Phases 1 and 2 implemented.**
+Prefix: “Spend less on AI. See exactly how.” Free transparent LLM cost optimizer for fictional Meterline. User development window: 19–24 Dec 2026. **Phases 1–3 implemented.**
 
 ## Stack and structure
 
@@ -10,15 +10,15 @@ Next.js App Router / React / strict TypeScript / Tailwind / Lucide / Motion / Re
 
 ## Completed
 
-Landing sections and anchor navigation; 18 priced models across six providers; multi-line manual forms with all required fields; add/remove/duplicate/collapse/reset/example; percentage controls; local persistence and corrupt/obsolete-storage recovery; baseline input/output/monthly/annual math including long-context rates; task-specific quality tiers and eligibility helpers; tests and CI config; pricing and tier documentation.
+Landing sections and anchor navigation; 18 priced models across six providers; multi-line manual forms with all required fields; add/remove/duplicate/collapse/reset/example; percentage controls; local persistence and corrupt/obsolete-storage recovery; baseline input/output/monthly/annual math including long-context rates; task-specific quality tiers and eligibility helpers; deterministic complete-strategy optimization; results waterfall, model options and what-if simulator; tests and CI config; pricing and tier documentation.
 
 ## Decisions and limitations
 
-No runtime AI, backend, recommendations, email, shared reports, deployed URL, measured Lighthouse or analytics. Optimization preferences are saved but do not change baseline spend. Prices are checked snapshots; unknown cache/batch terms do not enter calculations. Quality tiers are informed judgments and need real-task evaluation. System fonts avoid font downloads. No secrets or paid services. Git history records the local work.
+No runtime AI, backend, email, shared reports, deployed URL, measured Lighthouse or analytics. The Phase 3 analysis models technical savings but does not make provider API calls or execute model switches. Prices are checked snapshots; unknown cache/batch terms do not enter savings. Quality tiers and hit/routing assumptions need real-task evaluation. The 20% Meterline commitment is hypothetical and shown separately. System fonts avoid font downloads. No secrets or paid services.
 
 ## Run
 
-`npm ci`; `npm run dev` (Windows reserves port 3000). Checks: `npm run lint`, `npm run typecheck`, `npm run test`, `npm run build`, `npm run test:e2e`. Browser install: `npx playwright install chromium`. Verification on 2026-12-20: 40 unit cases and 8 production browser tests passed; lint, strict typecheck and production build passed. Three Phase 1 screenshots remain under docs/screenshots. Details: TESTS.md.
+`npm ci`; `npm run dev` (Windows reserves port 3000). Checks: `npm run lint`, `npm run typecheck`, `npm run test`, `npm run build`, `npm run test:e2e`, `npm run format:check`. Browser install: `npx playwright install chromium`. Day 3 local verification: 62 unit cases and 17 production browser tests passed; lint, strict typecheck and production build passed. Phase 3 results screenshots are under docs/screenshots. Details: TESTS.md.
 
 ## Assignment compliance checklist
 
@@ -27,9 +27,9 @@ No runtime AI, backend, recommendations, email, shared reports, deployed URL, me
 - [x] Root file names and CI workflow created.
 - [x] Six current providers, each flagship/mid/small where available; official price provenance. DeepSeek and Groq currently have two applicable models each.
 - [x] Sourced per-task quality tiers, with judgment and confidence disclosed.
-- [ ] All five levers, correct interaction order, no double-counting test.
-- [ ] Results: top three options, lever chart, monthly optimized spend, annual savings.
-- [ ] Above $1,000/month savings CTA; below $50/month honest price-drop signup.
+- [x] Model, cache, batch, routing and optional committed-capacity scenarios; ordered ledger and no-double-counting tests.
+- [x] Results: top three eligible options, lever chart, monthly optimized spend, annual savings and simulator.
+- [x] Threshold-based consultation/report/alert messaging, with actions honestly disabled until backend integration.
 - [ ] AI extraction, schema validation, inferred markers, user review, failure/manual fallback; at least two LLM validation tests.
 - [ ] IP limits, maximum input, hard $5/day spend cap with concurrent-safe storage.
 - [ ] Backend lead/report storage, optional company/role/spend, transactional email.
@@ -43,4 +43,4 @@ No runtime AI, backend, recommendations, email, shared reports, deployed URL, me
 
 ## Exact next phase
 
-Phase 3: build an ordered optimization ledger using the eligibility helpers; model switching comes before caching, batch, routing and the explicitly assumed committed-capacity discount. Prevent double-counting, show the top three options and explain every assumption. I will evaluate quality tiers on task samples before treating a switch as safe. I still need to record my Day 2 hours and personal learning in BUILD_LOG.md.
+Phase 4: build bounded plain-English intake through a server endpoint, validate structured output, mark inferred fields for review and preserve a clear manual fallback. Add at least two LLM-output validation tests. Keep the existing deterministic optimizer independent of the LLM. My Day 3 hours and personal learning are recorded in BUILD_LOG.md.

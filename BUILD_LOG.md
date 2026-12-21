@@ -13,3 +13,11 @@
 **Learned:** I learned that comparing LLMs based on token prices alone can lead to misleading recommendations. Context window limits, long-context pricing, task-specific capabilities and provider restrictions all affect whether a cheaper model is actually suitable. I also understood why maintaining a centralized pricing catalogue and generating documentation from it helps prevent inconsistencies.
 **Stuck on:** The browser suite initially attached to an old development server on the same port. I gave Playwright a dedicated production port and reran it against the current build.
 **Tomorrow:** I'll start Phase 3's ordered savings calculations and test model choices on representative prompts.
+
+## Day 3 — 2026-12-21
+
+**Hours worked:** 5 hours
+**Shipped today:** I built the deterministic optimization engine, ordered savings ledger, interactive results page and what-if controls. I added tests for caching, batch, routing, model eligibility, double-counting and responsive results.
+**Learned:** I learned that calculating optimization savings independently can produce misleading results because multiple strategies may affect the same expenditure. Comparing complete scenarios and calculating marginal savings prevents double-counting. I also understood how cache write costs, cache hit rates and model eligibility influence actual savings. Customer feedback helped me recognize that preserving output quality is just as important as reducing expenditure.
+**Stuck on:** Browser screenshot review showed that zero-value chart steps looked like tiny savings. I removed those bars and made the zero amounts explicit. I also made the report refresh when the workload form changes.
+**Tomorrow:** I'll prepare Phase 4's plain-English intake, validation and manual fallback while keeping the cost engine deterministic.

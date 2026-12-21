@@ -23,3 +23,11 @@ I replaced the starter catalogue with 18 dated model records across six provider
 I added six task placements per model and conservative eligibility helpers for later recommendations. The placements cite official model documentation but remain informed judgments; I have not measured common task benchmarks or claimed equivalent quality. I generated PRICING_SOURCES.md from the catalogue and wrote MODEL_TIERS.md with the reasoning and limitations.
 
 The first browser run attached to an existing development server on port 4317, which served a stale page. I moved Playwright to a dedicated production port with no server reuse. The actual production build then passed the existing viewport and interaction checks after I narrowed one new test selector.
+
+## 2026-12-21 — Phase 3
+
+I built a deterministic optimizer that compares complete strategy costs rather than adding independent savings claims. It uses the existing pricing and task-eligibility data, computes cache cold writes and estimated hits, applies verified batch rates, and keeps the fictional Meterline commitment separate from technical savings. The report is serializable so a later backend can store it without reproducing the math.
+
+I added an interactive results page with a savings waterfall, per-workload recommendations, model options, detailed calculations and a what-if simulator. The first customer conversation influenced the quality caveats and the rule that caching is suggested only when its net estimate is positive. I kept report-saving, alerts and consultation actions visibly unavailable until Phase 5 instead of simulating a successful submission.
+
+Browser review caught zero-contribution chart bars that looked like tiny savings. I removed those bars and displayed $0.00 explicitly. I also invalidated an existing result when the source workload form changes, so the report cannot silently show stale figures.
