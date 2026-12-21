@@ -8,7 +8,11 @@ Primary CTA: **Analyze my costs**. Secondary: **Try an example**.
 
 Tagline: **Spend less on AI. See exactly how.**
 
-Social proof block: intentionally omitted because no real customer evidence exists. The interactive hero is labeled Example data, not a testimonial or benchmark. Add genuine evidence after conversations; do not manufacture logos or endorsements.
+## Brand positioning
+
+I chose Prefix as a reference to prompt prefix caching: reusing previously processed prompt content can reduce LLM costs. The name also fits the broader product goal of finding unnecessary spend through better model selection, caching, batching and routing. It is short, developer-friendly and technically relevant to the people I’m building for.
+
+Social proof block (customer research, not a Prefix endorsement): **M.P., developer behind ProspectAI:** “I would need to see quality of the output doesn’t drop with cheaper costs” He permitted attribution by initials. This shows a real concern behind the product, without claiming that he uses or endorses Prefix. The interactive hero remains labeled Example data, not a benchmark. I have no measured customer outcome or approved product testimonial to claim.
 
 ## FAQ
 

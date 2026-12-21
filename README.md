@@ -4,6 +4,12 @@ Spend less on AI. See exactly how.
 
 I’m building Prefix, a transparent LLM API cost calculator for developers, engineering leads and founders. In Phase 2, I added an 18-model catalogue across six providers, task-specific quality tiers and eligibility checks. The calculator uses these prices for local workload drafts and deterministic baseline costs. Meterline is a fictional company.
 
+## Why Prefix?
+
+The name Prefix comes from prompt prefix caching, a technique that can reduce LLM inference costs by reusing previously processed prompt content. It reflects the product's broader goal of identifying unnecessary AI expenditure through smarter model selection, caching, batching and routing.
+
+The name is short, developer-friendly and technically relevant to the audience we're building for.
+
 ## Quick start
 
 Node.js 22.16+ and npm. No API keys, accounts or environment variables are needed for the current calculator.
