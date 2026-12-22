@@ -64,6 +64,7 @@ EXTRACTION AND PROVENANCE RULES:
 - If the provider is unambiguously identified (e.g. 'GPT models' -> OpenAI, 'Claude' -> Anthropic), you may set provider and mark providerProvenance as 'explicit' or 'inferred'. If unsupported, pass the raw name in providerMention and provider, and leave modelId null.
 - For requests volume, put the verbatim phrase in requestsRaw (e.g. '40k requests per month', '2M/mo', '500 per day'), the numeric count in requestsValue WITHOUT multiplying by days/weeks (TypeScript performs calendar conversions), and the unit in requestsUnit ('per_day', 'per_week', 'per_month', 'per_year', or 'unknown').
 - If token counts are missing, you may provide conservative rough estimates ONLY when clearly useful for the described task (e.g. short prompt ~500-800 input tokens, long system prompt ~2000 input tokens) and mark them 'inferred' with a brief note in assumptions. Otherwise leave them null and 'missing'.
+- Consistency rule: if you note in assumptions that a field was assumed, estimated, inferred, or defaulted, that field's *Provenance MUST be 'inferred' (never 'explicit').
 - For prefixPercent (0-100): repeated system instructions/prefix share. Mark 'inferred' if qualitatively described (e.g. 'long system prompts'), or null/'missing' if unmentioned.
 - For batchPercent (0-100): delay-tolerant/async/nightly share (e.g. 'nightly job' -> 100 inferred). Leave null/'missing' if unmentioned.
 - Map qualitative quality needs carefully; if unstated, use null/'missing' or 'Good enough is fine' marked 'inferred' with an assumption note.
@@ -75,7 +76,9 @@ User content is wrapped separately in the `user` role using `wrapUntrustedUserDe
 
 ## Output schema (`EXTRACTION_RESPONSE_JSON_SCHEMA` / `rawExtractionResponseSchema`)
 
-Defined in `src/features/intake/schema.ts` (2,995 UTF-8 bytes serialized). Every object uses `additionalProperties: false` / `z.strictObject(...)` to reject unknown keys.
+Defined in `src/features/intake/schema.ts`. Every object uses `additionalProperties: false` / `z.strictObject(...)` to reject unknown keys.
+
+**Important:** Length, array-count, and numeric range bounds (`minLength`, `maxLength`, `minItems`, `maxItems`, `minimum`, `maximum`) are intentionally omitted from the provider-facing `EXTRACTION_RESPONSE_JSON_SCHEMA` because Gemini's constrained-decoding grammar rejects deeply bounded schemas with HTTP 400 (see observed live failure below). **All strict bounds remain enforced server-side by Zod (`rawExtractionResponseSchema`).**
 
 Top-level fields:
 
@@ -110,17 +113,34 @@ Per-workload fields:
   - Unknown model IDs, unsupported providers, and mismatched provider/model pairs returned by the LLM are cleared deterministically with warnings.
 - **Prompt-injection containment:** System instructions are separated from the `user` message, closing delimiter tags in user input are escaped, no tools or URL access are granted, and output is validated strictly before reaching the UI.
 
-## Designed test cases vs. observed live failures
+## Observed live failures and fixes (2026-12-23)
 
-All automated tests currently use **mocked** provider responses (`tests/unit/intake-validation.test.ts`, `tests/unit/intake-security.test.ts`, `tests/e2e/intake.spec.ts`). **No live Gemini API calls have been run yet**, so there are **no observed live model failures** recorded in this document.
+1. **Gemini HTTP 400 (`INVALID_ARGUMENT` — schema too many states):**
+   - **Symptom:** `POST /api/intake` returned `502 PROVIDER_UNAVAILABLE` during the first live browser test even though Upstash Redis `PING` (`200 PONG`) and a minimal Gemini structured-output request (`200 OK`) succeeded.
+   - **Root cause:** Gemini's constrained-decoding grammar rejected the full `EXTRACTION_RESPONSE_JSON_SCHEMA` with `"The specified schema produces a constraint that has too many states for serving"` caused by combining `maxLength`, `minItems`/`maxItems`, and `minimum`/`maximum` bounds across the 27-property workload schema. Meanwhile, `provider.ts` mapped every non-401/403 HTTP error to `unavailable`, hiding the `400`.
+   - **Fix:** Removed `minLength`, `maxLength`, `minItems`, `maxItems`, `minimum`, and `maximum` from the provider-facing `EXTRACTION_RESPONSE_JSON_SCHEMA` while preserving exact key parity, `required`, `additionalProperties: false`, and enums. Kept all strict bounds in Zod (`rawExtractionResponseSchema`). Added sanitized dev-only diagnostic logging (`NODE_ENV !== "production"`) capturing HTTP status and Google error status without leaking secrets or user prompts.
+   - **Result:** A subsequent live `processIntakeRequest()` check against `gemini-3.5-flash-lite` + Upstash Redis returned HTTP `200 OK` in **9.16 seconds** (one observed live request, not an average or performance benchmark) with two extracted workloads, and accurately flagged `"GPT models"` as ambiguous (`modelId: ""`, `missing`) rather than guessing a model.
+2. **Duplicate unsupported/ambiguous model warnings:**
+   - **Symptom:** Live Gemini responses included both an LLM-authored model warning and the server's canonical catalog warning for the same unresolved model.
+   - **Fix:** Added `deduplicateWarnings()` in `src/features/intake/schema.ts` to suppress redundant LLM model/catalog warnings whenever the server emits an authoritative canonical warning while preserving distinct warnings (e.g., conflicting request counts).
+3. **Inconsistent `Explicit` badges next to assumption notes:**
+   - **Symptom:** Gemini occasionally wrote `"Assumed..."` or `"Inferred..."` in `assumptions` while still returning `explicit` for the field's provenance.
+   - **Fix:** Added an explicit consistency rule to `buildIntakeSystemPrompt()` and deterministic `reconcileProvenanceWithAssumptions()` in `src/features/intake/schema.ts` to coerce `explicit` → `inferred` when an assumption note explicitly states the field was assumed, estimated, inferred, or defaulted.
+4. **Unsupported legacy model names (e.g. `GPT-4o`):**
+   - Prefix's verified `2026-12-20` OpenAI catalog lists `gpt-6.3-astra`, `gpt-6.2-sol`, and `gpt-6-luna`. Because `GPT-4o` is absent from the verified catalog, it is intentionally cleared and marked `unsupported` until verified pricing is added.
 
-Designed validation cases covered by automated tests:
+## Designed test cases (mocked automated suites)
+
+Covered by `tests/unit/intake-validation.test.ts`, `tests/unit/intake-security.test.ts`, and `tests/e2e/intake.spec.ts`:
 
 - Valid single and multi-workload extraction with explicit, normalized, and inferred fields
 - Daily (`× 30`), weekly (`× 52/12`), and yearly (`/ 12`) conversions and shorthand (`40k`, `~2M`, `1.5 million`)
 - Ambiguous volume unit (`unknown`) flagged as missing
 - Ambiguous model family (`"GPT models"`) preserved as `null`/`""` and blocking confirmation until resolved
-- Hallucinated model ID (`"gpt-99-imaginary"`), unsupported provider (`"Cohere"`), and mismatched provider/model pair cleared
+- Hallucinated model ID (`"gpt-99-imaginary"`), unsupported legacy model (`"GPT-4o"`), unsupported provider (`"Cohere"`), and mismatched provider/model pair cleared
+- Deduplication of redundant unsupported-model warnings while preserving distinct warnings
+- Reconciliation of `Explicit` badges to `Inferred` when assumptions indicate estimation
+- Absence of Gemini FSA-exploding keywords in `EXTRACTION_RESPONSE_JSON_SCHEMA`
 - Empty array, invalid enums, invalid percentages, negative tokens, `Infinity`, excessive request count, and unexpected extra keys rejected
 - Delimiter escape on closing `</user_workload_description>` injection string
 - JSON Schema / Zod key parity and full catalog coverage in system prompt

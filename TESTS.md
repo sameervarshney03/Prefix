@@ -1,67 +1,185 @@
 # Automated tests and verification
 
-## Unit tests
+Current permanent suite: **93 Vitest unit tests** across 5 files and **23 Playwright browser tests** across 3 files (**116 automated tests total**). Deleted temporary diagnostic scripts used while debugging the live Gemini HTTP 400 error aren't counted here.
 
-Run `npm run test`. `tests/unit/foundation.test.ts` currently contains 30 test cases:
+## Assignment minimum check
 
-- Input cost, output cost, monthly total, annual total and multiple workload aggregation.
-- Zero output, zero requests, fractional averages/sub-cent precision.
-- Saved optimization preferences do not change baseline costs.
-- Invalid request counts: negative, NaN, infinity, excessive and fractional counts.
-- Invalid percentages: negative, over 100 and NaN on both percentage fields; inclusive endpoints.
-- Unknown provider/model pair, combined context overflow, model output limit and duplicate IDs.
-- Valid storage round trip; missing, malformed, null, wrong-version and empty storage recovery; invalid stored numbers.
+- At least 8 automated tests: **Met** (116 permanent tests).
+- At least 5 cost engine tests: **Met** (9 baseline tests in `foundation.test.ts` + 22 optimization tests in `optimization.test.ts`).
+- At least 1 test proving savings aren't double-counted: **Met** (`keeps replacement and routing mutually exclusive`, `reconciles the controlled hand-calculated $1,000 example`, `uses replacement-model cache rates and does not double-charge cached tokens`, `stacks only documented Claude batch and cache rates on the same traffic`, `rejects invalid assumptions and never returns excess cost across real configurations`).
+- At least 2 LLM output validation tests: **Met** (16 tests in `tests/unit/intake-validation.test.ts`).
 
-These are Phase 1 foundation tests. The Phase 3 optimization tests below now cover double-counting. The two LLM-output validation tests belong to Phase 4.
+## Commands
 
-## Browser tests
+```sh
+npm run test                                              # 93 Vitest unit tests (mocked AI/Redis)
+npx playwright install chromium                           # one-time browser install
+npm run build && npm run test:e2e                         # 23 Playwright E2E tests against production build
+```
 
-Run `npx playwright install chromium` then `npm run build` and `npm run test:e2e`. The suite starts a production server on port 4317. On machines with Chrome already installed, PowerShell can use `$env:PLAYWRIGHT_CHANNEL = 'chrome'` before the test command.
+On Windows with Chrome already installed:
 
-`tests/e2e/calculator.spec.ts`: three viewport cases (320×800, 768×1024, 1440×1000) exercise example loading, calculated totals, editing, reload persistence, duplicate/remove, percentage synchronization, validation, reset/add/collapse, anchor navigation, horizontal overflow and console/page errors. Two further cases verify corrupt-storage recovery and blocked-storage operation. A sixth covers keyboard focus, model selection, slider arrows, token help, FAQ expansion and internal/source links.
+```powershell
+$env:PLAYWRIGHT_CHANNEL = 'chrome'; npm run test:e2e
+```
 
-## Verified local results — 2026-12-19
+Playwright uses dedicated port `4327` (`reuseExistingServer: false`) so it never attaches to an old dev server on port `4317`.
 
-- `npm run test`: 30 passed.
-- `npm run typecheck`: passed.
-- `npm run lint`: passed, zero warnings after configuration cleanup.
-- `npm run build`: passed, statically prerendered landing route.
-- Browser suite: 6 passed using installed Google Chrome against the production build on port 4317. Desktop 1440×1000, tablet 768×1024 and mobile 320×800 passed; no horizontal overflow, page errors, hydration errors or console errors observed. Keyboard focus, model changes, slider arrows, help, FAQ and internal anchor targets passed. Screenshots were visually inspected; mobile heading whitespace was corrected and recaptured.
-- Lighthouse: not measured; no deployed URL exists.
-- Remote GitHub Actions: configured, not run (no remote push).
+## Unit test inventory (Vitest — 93 tests)
 
-## Environment findings
+### `tests/unit/foundation.test.ts` (30 tests)
 
-Windows reserves ports 2998–3097, including Next.js default port 3000 (`netsh interface ipv4 show excludedportrange protocol=tcp`). Use `npm run dev` locally. This was the cause of EACCES when the initial test server started. No OS reservation was changed.
+- `baseline cost engine`:
+  - `calculates monthly input`
+  - `calculates monthly output`
+  - `calculates total monthly`
+  - `annualizes monthly cost`
+  - `aggregates independent workloads`
+  - `allows zero output tokens`
+  - `preserves fractional token averages and sub-cent precision`
+  - `allows zero requests`
+  - `does not apply unimplemented optimization levers`
+- `input boundaries`:
+  - `rejects invalid request count %s` (`-1`, `NaN`, `Infinity`, `1e10`, `1.1` — 5 cases)
+  - `rejects invalid percentages %s` (`-1`, `101`, `NaN` — 3 cases, checks both fields)
+  - `accepts inclusive percentage bounds`
+  - `rejects unsupported model and provider pairs`
+  - `enforces combined context limit`
+  - `enforces model-specific output limit`
+  - `rejects duplicate workload IDs`
+- `versioned storage`:
+  - `round trips a valid draft`
+  - `recovers safely from %s` (`null`, `"{broken"`, `"null"`, `"{}"`, `'{"version":2,"workloads":[]}'`, `'{"version":1,"workloads":[]}'` — 6 cases)
+  - `rejects invalid stored numbers`
 
-## Phase 2 verification — 2026-12-20
+### `tests/unit/catalog.test.ts` (10 tests)
 
-I added `tests/unit/catalog.test.ts` for model IDs, provider mapping, negative and missing prices, cache/batch status, long-context thresholds, source completeness, per-task placements, quality filtering, technical compatibility, cross-provider aggregation and saved legacy models. The original foundation tests now use current Claude prices. The browser suite includes provider switching, visible rate details and obsolete draft recovery, alongside desktop (1440px), tablet (768px) and mobile (320px) flows.
+- `verified catalogue`:
+  - `has 18 unique models across six providers`
+  - `maps provider models and rejects unknown IDs`
+  - `rejects invalid base and variant prices and missing source metadata`
+  - `keeps unknown, unsupported and paid distinct`
+  - `applies strict long-context thresholds and all-token rates`
+  - `documents every model and price used by the app`
+- `task-specific eligibility`:
+  - `has evidence and a judgment for every model and task`
+  - `changes tier by task and respects quality levels`
+  - `excludes context and output incompatible alternatives`
+  - `aggregates different provider baselines and recovers old model references`
 
-Local results: `npm run test` passed 40 tests; `npm run typecheck`, `npm run build` and `npm run lint` passed without errors or lint warnings. The first browser invocation bound to a stale development server on port 4317; Playwright now uses dedicated port 4327 and does not reuse a server. The production browser suite passed all eight cases at desktop, tablet and mobile widths. No Lighthouse or deployment measurement is claimed.
+### `tests/unit/optimization.test.ts` (22 tests)
 
-## Phase 3 verification — 2026-12-21
+- `complete strategy evaluation`:
+  - `reconciles the controlled hand-calculated $1,000 example`
+  - `finds a cheaper eligible model and preserves the current model if already cheapest`
+  - `respects frontier quality and technical context limits`
+  - `labels an unchanged current model that falls below the requested tier`
+  - `does not recommend models with unverified output limits`
+  - `keeps replacement and routing mutually exclusive`
+  - `handles zero and full routing without negative totals`
+  - `exposes a routing comparison without adding it to replacement savings`
+  - `is deterministic and serializable`
+- `batch and prompt-cache pricing`:
+  - `honors zero and full batch eligibility on actual Claude rates`
+  - `does not invent batch savings when rates are unavailable`
+  - `rejects an insufficient repeated prefix and zero repeated input`
+  - `charges one cold cache write and only recommends positive net savings`
+  - `calculates break-even hit rate from the actual write and read prices`
+  - `uses replacement-model cache rates and does not double-charge cached tokens`
+  - `stacks only documented Claude batch and cache rates on the same traffic`
+  - `excludes cache savings where critical terms are unknown`
+  - `does not apply short-context batch rates to long-context requests`
+- `report totals and product thresholds`:
+  - `aggregates multiple workloads and reconciles the annual projection`
+  - `handles a zero baseline and fractional token averages`
+  - `uses technical savings for strict CTA boundaries`
+  - `rejects invalid assumptions and never returns excess cost across real configurations`
 
-I added `tests/unit/optimization.test.ts` for complete-strategy selection, a synthetic $1,000→$600→$500→$450 reconciliation, model quality and context restrictions, cold cache writes, cache break-even math, unsupported prices, batch-only and cache-plus-batch cases, replacement/routing exclusivity, multi-workload aggregation, decimal precision, zero spend, CTA boundaries and repeated deterministic calculations. The real-catalogue tests include a matrix of quality, prefix and batch settings. `tests/e2e/results.spec.ts` covers the analyze flow at 1920×1080, 1440×900, 1024×768, 768×1024, 390×844 and 360×800, plus synchronized simulator values, multiple workloads, editing and threshold messages.
+### `tests/unit/intake-validation.test.ts` (16 tests)
 
-The Day 3 local result is 62 unit tests and 17 production browser tests passed. Lint, strict type checking and production build passed. Results screenshots were captured for visual review; no horizontal overflow, page errors or console errors were observed in the six new viewport cases. Formatting passed. GitHub Actions status should be checked against the run for the pushed commit.
+- `intake extraction schema and normalization`:
+  - `normalizes a valid single workload with explicit and inferred fields`
+  - `normalizes multiple workloads and converts daily/weekly/yearly volumes deterministically`
+  - `parses numeric shorthand accurately including k, M, and B`
+  - `overrides LLM arithmetic mismatch with deterministic parsing of raw shorthand`
+  - `flags ambiguous volume units as missing rather than guessing`
+  - `preserves missing required information and blocks confirmation until completed`
+  - `clears hallucinated/unknown model IDs instead of silently accepting them`
+  - `clears unsupported providers and warns clearly`
+  - `clears mismatched provider and model pairs`
+  - `rejects empty workloads array`
+  - `rejects invalid task or quality enum values`
+  - `rejects invalid percentages, negative tokens, nonfinite and excessive numeric values`
+  - `rejects unexpected extra properties (strict schema)`
+  - `keeps JSON Schema keys aligned with Zod schema and prompt aligned with catalog` (also checks Gemini state-explosion keywords stay omitted)
+  - `deduplicates redundant unsupported/ambiguous model warnings while keeping distinct warnings` (covers `gpt-4o`)
+  - `reconciles inconsistent Explicit badges to Inferred when assumptions mark fields assumed/estimated`
 
-## Phase 4 verification — 2026-12-22
+### `tests/unit/intake-security.test.ts` (15 tests)
 
-Added unit and browser coverage for plain-English intake, validation, abuse protection, and daily spend capping (all LLM and Redis interactions are **mocked** in automated tests; no paid API calls are made):
+- `configuration and budget math`:
+  - `fails closed when AI_INTAKE_ENABLED is false or missing`
+  - `rejects missing credentials, unverified models, and budgets over $5/day`
+  - `computes conservative integer micro-USD reservations with upward rounding`
+  - `enforces exact budget boundary, concurrency safety, and UTC day rollover`
+- `rate limiting and IP privacy`:
+  - `resolves only trusted proxy headers and hashes IPs with HMAC`
+  - `reusable rate limiter enforces threshold and returns retryAfterSeconds`
+- `intake service orchestration and failure safety`:
+  - `enforces 5 requests per 10 minutes per IP without calling provider on 6th`
+  - `returns friendly daily limit message and skips provider when exhausted`
+  - `fails closed with no provider call when Redis is unavailable`
+  - `keeps budget reservation on timeout and never retries automatically`
+  - `handles invalid JSON, empty extraction, and prompt-injection payloads safely`
+  - `never leaks API key into error responses or URL query string`
+  - `captures sanitized HTTP 400 provider diagnostic without leaking API key or exposing raw error to client`
+- `POST /api/intake route handler`:
+  - `rejects non-JSON content type, empty body, invalid JSON, and oversized body`
+  - `fails closed with 503 when AI is disabled by default`
 
-- `tests/unit/intake-validation.test.ts` (14 unit tests): valid single/multiple workloads, explicit/normalized/inferred provenance, shorthand parsing (`40k`, `~2M`, `1.5 million`), deterministic daily/weekly/yearly conversion, ambiguous volume units, missing required fields blocking confirmation, hallucinated model IDs, unsupported providers, mismatched provider/model pairs, empty array, invalid enums, invalid percentages, negative/nonfinite/excessive values, extra unexpected keys, JSON Schema/Zod key parity, catalog coverage in system prompt, and delimiter escaping.
-- `tests/unit/intake-security.test.ts` (14 unit tests): fail-closed config validation, rejection of budgets > `$5.00/day` and unverified models, integer micro-USD upward rounding, exact budget boundary, 5-way concurrent atomic reservations, UTC midnight rollover, trusted proxy IP extraction and HMAC hashing, reusable rate limiter (`lead-capture` namespace), 5 req/10 min intake rate limit with `Retry-After`, daily budget exhaustion user message, Redis failure fail-closed, timeout without reservation release or retry, invalid JSON, empty extraction, oversized description rejected before Redis/provider, API key non-leakage, and `POST /api/intake` route handler status codes (`415`, `400`, `413`, `503`).
-- `tests/e2e/intake.spec.ts` (6 Playwright browser tests): manual mode works with AI disabled; mocked extraction enters editable review with Inferred/Missing badges, prevents duplicate submissions, blocks confirmation until missing model is fixed, and avoids persisting raw prompt text; extraction failure preserves existing manual workloads; append vs. replace protects existing workloads; 360×800 and 390×844 mobile intake/review have no horizontal overflow.
+## Browser test inventory (Playwright — 23 tests)
 
-Commands:
+### `tests/e2e/calculator.spec.ts` (8 tests)
 
-- Unit tests: `npm run test`
-- Browser tests (Windows with installed Chrome): `$env:PLAYWRIGHT_CHANNEL = 'chrome'; npm run test:e2e`
-- Type check, lint, format, build: `npm run typecheck`, `npm run lint`, `npm run format:check`, `npm run build`
+- `mobile: layout, navigation, calculator and persistence` (`320×800`)
+- `tablet: layout, navigation, calculator and persistence` (`768×1024`)
+- `desktop: layout, navigation, calculator and persistence` (`1440×1000`)
+- `corrupted storage is recovered with a visible message`
+- `blocked storage keeps calculator functional`
+- `keyboard controls, model changes, help and source navigation`
+- `provider switch resets model and shows verified rate details`
+- `saved legacy model does not break calculator`
 
-Local results (2026-12-22):
+### `tests/e2e/results.spec.ts` (9 tests)
 
-- **Unit tests (mocked for AI/Redis):** 90 passed across 5 test files (62 existing + 28 new Day 4 tests).
-- **Browser tests (production build, mocked `/api/intake` except disabled-state check):** 23 passed (17 existing + 6 new Day 4 intake tests).
-- **Live integration tests (real Upstash Redis / real Gemini API):** Not yet run (requires external credentials).
+- `wide: savings analysis stays within viewport` (`1920×1080`)
+- `desktop: savings analysis stays within viewport` (`1440×900`)
+- `small desktop: savings analysis stays within viewport` (`1024×768`)
+- `tablet: savings analysis stays within viewport` (`768×1024`)
+- `mobile: savings analysis stays within viewport` (`390×844`)
+- `small mobile: savings analysis stays within viewport` (`360×800`)
+- `simulator updates metrics, waterfall and recommendations together`
+- `multiple workloads and threshold messaging are honest`
+- `large savings shows separate fictional commitment scenario`
+
+### `tests/e2e/intake.spec.ts` (6 tests)
+
+- `manual mode works when AI intake is disabled` (mocks `503 AI_DISABLED` so tests never spend real credits even when `.env.local` is configured)
+- `mocked extraction enters editable review, flags inferred/missing fields, and requires confirmation` (edits both workloads, confirms load, runs `Analyze savings`, verifies 2 recommendations and no raw prompt text in `localStorage`)
+- `extraction failure preserves existing manual workloads`
+- `append vs replace protects existing manual workloads on confirm`
+- `mobile: intake and review stay within viewport` (`360×800`)
+- `iphone: intake and review stay within viewport` (`390×844`)
+
+## Mocked vs. real integration checks
+
+- **Automated unit and E2E suites:** All Gemini and Redis calls are **mocked** (`createMockRedis()`, `makeProvider()`, `page.route("**/api/intake", ...)`).
+- **Manual live verification (2026-12-23, local `.env.local`):**
+  - Upstash Redis `PING` returned HTTP `200` (`PONG`).
+  - Live `processIntakeRequest()` with real Upstash Redis + real Gemini `gemini-3.5-flash-lite` returned HTTP `200` in **9.16 seconds** (single observed run, not a benchmark), extracting 2 workloads with `"GPT models"` left unresolved (`missing`).
+  - Live browser check confirmed extraction and review worked end-to-end.
+  - Not yet verified in a deployed production environment or under real concurrent Redis load.
+
+## Environment notes
+
+Windows reserves ports `2998–3097`, including Next.js default port `3000`. Use `npm run dev` (port `4317`). In GitHub Actions (`.github/workflows/ci.yml`), run `335eb3a` (Day 4 pushed state) completed with **`success`**; the follow-up Day 4 fixes in the working tree haven't been pushed yet.

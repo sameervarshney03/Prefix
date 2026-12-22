@@ -1,80 +1,98 @@
 # Architecture
 
-## Implemented through Phase 3
+This doc separates what is implemented today (Days 1–4) from what is planned for Days 5–6 and beyond.
+
+## Current system architecture (Days 1–4)
 
 ```mermaid
 flowchart LR
-  Page[Next.js server page] --> UI[Client workload form]
-  UI --> Schema[Zod workload validation]
-  Schema --> Engine[Pure baseline cost engine]
-  Catalog[Versioned official pricing snapshot] --> Schema
-  Catalog --> Engine
-  Catalog --> Tiers[Task-specific quality placements]
-  Tiers --> Eligibility[Technical and quality eligibility helpers]
-  Eligibility --> Optimizer[Deterministic strategy comparison]
-  Engine --> Optimizer
-  Optimizer --> Results[Interactive results and simulator]
-  Engine --> Summary[Monthly and annual presentation]
+  User[User] --> Mode{Input mode}
+  Mode -->|"Manual"| Form[React Hook Form + WorkloadRow]
+  Mode -->|"Plain English"| IntakeUI[IntakePanel]
+  IntakeUI -->|"POST /api/intake (<=16KB)"| Route[Next.js Route Handler]
+  Route --> Cfg[Fail-closed env & model pricing check]
+  Cfg --> RL[Upstash Redis Lua rate limiter]
+  RL --> Budget[Upstash Redis Lua budget reserve]
+  Budget --> Gemini[Gemini 3.5 Flash-Lite REST]
+  Gemini --> Norm[Strict Zod + deterministic normalizer]
+  Norm --> Review[IntakeReview with provenance badges]
+  Review -->|"Explicit confirm"| Form
+  Form --> Schema[Zod workloadsSchema]
   Schema --> Store[Versioned localStorage]
-  Store --> UI
+  Schema --> Engine[Pure baseline + optimizer engine]
+  Catalog[Pricing catalog + tiers] --> Schema
+  Catalog --> Engine
+  Engine --> Dashboard[ResultsDashboard + simulator]
 ```
 
-`src/features/workloads` owns domain validation and defaults. `src/features/pricing` owns provider records and provenance. `src/lib/calculations` contains no React or browser imports. `src/lib/storage` decodes untrusted persisted data. Components own presentation; no global store is needed. A maximum of 20 workloads bounds client work. Requests are integer counts up to one billion; average tokens may be fractional. These are product limits, not provider quotas.
+## Two workload flows
 
-The Phase 2 catalogue has 18 current models across OpenAI, Anthropic, Google Gemini, Mistral AI, DeepSeek and Groq. Each record carries standard rates, rate statuses for cache/batch, context limits, source links, a check date and provider restrictions. `resolvePricing` applies OpenAI and Claude Haiku long-context thresholds to all request tokens when input crosses the model threshold. Cache, batch and off-peak rates remain informational and never enter the baseline. `scripts/generate-pricing-sources.mjs` renders PRICING_SOURCES.md from catalogue data.
+**Manual flow:** Users edit rows in `WorkloadRow` managed by React Hook Form. Zod (`src/features/workloads/schema.ts`) validates every change against `src/features/pricing/catalog.ts`. Valid drafts persist in `localStorage` under `prefix.workloads.v1`. Invalid drafts show field errors, suppress totals, and never overwrite saved valid data.
 
-`src/features/models/tiers.ts` stores six task placements per model, with source, confidence and an explicit judgment note. Its helpers check task minimum capability, quality requirement, context and known output compatibility, then sort eligible alternatives by monthly cost. The Phase 3 results dashboard displays recommendations based on these helpers. Models with an unverified output limit are excluded from alternatives, while manual baseline estimates remain possible.
+**Plain-English intake flow:** Users type up to 3,000 characters in `IntakePanel` and click **Extract workload**. `POST /api/intake` validates content type, enforces a streaming `16,384`-byte body cap, checks config, checks Redis rate limits, reserves worst-case cost in micro-USD, calls Gemini once, validates and normalizes the JSON, and returns draft workloads. The browser shows `IntakeReview` without calculating costs or saving the raw text. Only after the user fills missing fields and clicks **Confirm & load into calculator** do workloads enter the manual form (append or replace).
 
-React Hook Form owns in-progress values, including transient invalid values. Zod rejects non-finite numbers, invalid percentages, unknown provider/model pairs, excessive output and combined context overflow. Invalid drafts show field errors and suppress aggregate totals. Only valid drafts are persisted. A hydration gate prevents overwriting saved data with server defaults. Corrupt drafts fall back safely; saved rows referencing discontinued models are removed while other valid rows remain. Storage access failures leave a functioning session.
+## Stack and responsibilities
 
-The design uses warm off-white, charcoal and emerald tokens, native controls, system typography, tabular money, visible focus and responsive grids. Motion is restricted to the interactive preview; reduced-motion preferences are respected. Recharts, shadcn, Supabase, Resend and Redis are deferred until needed.
+- **Next.js 16.5.3 App Router + React 19 + strict TypeScript:** Renders the landing page statically (`○ /`) and runs `POST /api/intake` dynamically on Node.js (`ƒ /api/intake`). Keeps React out of pricing and math modules so the same engine can run on the server in Day 5.
+- **Tailwind CSS v4 + Lucide + Motion:** Simple utility styling with CSS custom properties for Prefix's warm off-white, charcoal, and emerald palette. Motion is limited to the hero preview and honors `prefers-reduced-motion`.
+- **React Hook Form + Zod v4:** RHF holds transient invalid draft inputs smoothly; Zod guards every trust boundary (form, `localStorage`, API request, LLM output, and optimizer input).
+- **Native `fetch` + Node `crypto`:** Calling Gemini REST `v1beta` and Upstash Redis REST directly avoids heavy SDK dependencies and hidden automatic retries.
+- **Testing:** Vitest for pure unit/security/route tests, Playwright (Chrome/Chromium) against the production build for browser flows, ESLint and Prettier for quality gates.
 
-## Phase 3 optimization flow
+**Client responsibilities:** draft state, `localStorage` persistence, manual editing, review editing, deterministic local cost/optimization display, and what-if simulation.
 
-`src/lib/optimization/engine.ts` is a pure TypeScript module. It validates each structured workload, reads the Phase 2 price catalogue and task eligibility data, then enumerates complete scenarios: unchanged baseline, current model with eligible pricing levers, eligible replacement with and without levers, and an eligible easy-request routing split. It chooses the cheapest complete monthly cost. Equal costs favor baseline, then the simpler strategy, with model ID as a deterministic final tie-breaker. The output is a plain serializable report; React only renders and changes its inputs.
+**Server responsibilities:** loading secrets, enforcing body/input bounds, hashing trusted client IPs, atomic Redis rate limiting and daily spend reservations, calling Gemini with structured output, strict Zod validation, deterministic shorthand/unit conversion, warning deduplication, and provenance reconciliation.
 
-For each traffic segment I calculate standard input and output costs using that model's applicable long-context rates. I then price only user-marked batch-eligible requests, followed by cache reads and writes on the selected model. A cache hit rate is an explicit 60% starting assumption, not a measured fact. The first projected request in each segment is a cold write; subsequent misses also pay the write price. A cache suggestion is used only if the resulting net cost is lower. Claude's [batch documentation](https://platform.claude.com/docs/en/build-with-claude/batch-processing) confirms batch and cache discounts can stack, so the estimator applies both to the Claude batch segment at their combined rates. Cache calculations remain excluded for other providers where the current catalogue lacks terms needed for a reliable net estimate. Long-context batch requests are excluded where only short-context batch rates are recorded.
+## Pricing catalog and cost pipeline
 
-The ledger is derived from one selected scenario: baseline minus post-model-or-routing cost, then the additional batch reduction, then the additional net cache reduction. Full replacement and partial routing are separate candidates, never additive savings on the same requests. Thus `baseline − (model + routing + batch + cache contributions) = optimized`. Annual technical savings are monthly savings × 12. A hypothetical 20% Meterline commitment applies only to the **remaining optimized expenditure** and is displayed separately. It does not affect the primary headline or the $50/$1,000 experience thresholds.
+`src/features/pricing/catalog.ts` holds 18 dated model snapshots (`2026-12-20.1`) across six providers. Standard input/output rates stay separate from `cache`, `batch`, and `longContext` fields. Unknown and unsupported terms are explicit states rather than `$0`. `scripts/generate-pricing-sources.mjs` generates `PRICING_SOURCES.md` from the same file.
 
-As a controlled arithmetic example, suppose a synthetic baseline is $1,000/month, a replacement costs $600, batch reduces that to $500, and caching reduces it to $450. The marginal ledger is $400 model + $100 batch + $50 cache = $550/month, or $6,600/year. The separate assumed commitment would save $90 on the remaining $450 and produce a $360 committed scenario. The unit suite checks this example and real catalogue workloads.
+`src/features/models/tiers.ts` stores task-specific placements (`Frontier`, `Standard`, `Economy`) and minimum capability flags for all six task categories. `resolvePricing()` switches all tokens to long-context rates when input exceeds a model's verified threshold (OpenAI `> 272,000`, Claude Haiku 5.5 `> 100,000`). Mistral models remain available for manual baseline calculations but are excluded from recommendations until maximum output limits are verified.
 
-Routing's starting easy-request shares are illustrative, not measured: 70% extraction, 50% summarisation, 40% chat, 30% RAG, 20% code and 15% agentic. Structured extraction is easier to split into simple cases than multi-step agent work. The simulator lets users change each share, cache hit rate, repeated prefix, batch eligibility and quality requirement. It calls the same engine as the initial report. Results are invalidated when the original form changes until Analyze is run again.
+`src/lib/optimization/engine.ts` enumerates complete scenarios (baseline, current model with levers, eligible replacement with and without levers, and easy-request routing split) and picks the cheapest total monthly cost. Ties favor simpler setups. It builds one ordered ledger so savings never double-count:
 
-With one task type and one quality requirement per workload, a full eligible model replacement will often cost less than sending only part of the same traffic to that model. I still calculate and display the best routing split as a separate comparison, since keeping difficult requests on the original model may matter after a real quality evaluation. I do not force routing into the headline merely to show a nonzero routing bar.
+`baseline - (model + routing + batch + cache) = optimized`
 
-With W workloads and M catalogue models, eligibility scans and candidate sorting are O(W × M log M); each candidate costs constant time for up to two traffic segments. W is capped at 20 and M is currently 18. The calculator makes no provider API calls. Savings exclude actual discounts already on the user's invoice, routing operations, retries, tools, taxes, premiums and quality evaluation costs. A multi-agent pipeline run may involve several API requests; users should enter provider usage counts, not assume one run equals one request. Model tiers remain informed judgments and every recommended switch requires representative-prompt evaluation.
+Model replacement and routing are mutually exclusive candidates. Batch applies only to user-marked batch-eligible requests where verified batch rates exist (excluding long-context requests where only short-context batch rates are recorded). Prompt caching applies only to Claude models where full read/write/TTL terms are verified, charges a cold write on the first projected request plus misses, and stays `$0` unless net savings are positive. The hypothetical 20% Meterline commitment applies only to the remaining optimized spend and is shown separately.
 
-## Day 4 AI-powered plain-English intake flow
+## Gemini structured output and validation
 
-```mermaid
-flowchart LR
-  User[Plain-English description] --> UI[IntakePanel client UI]
-  UI -->|"POST /api/intake (<=16KB)"| Route[Next.js Route Handler]
-  Route --> Config[Fail-closed config check]
-  Config --> RL[Redis Lua rate limiter 5/10m/IP]
-  RL --> Budget[Redis Lua atomic micro-USD reserve]
-  Budget --> Gemini[Gemini 3.5 Flash-Lite REST adapter]
-  Gemini --> Parse[Strict Zod + deterministic normalizer]
-  Parse --> Review[Editable IntakeReview UI]
-  Review -->|"Explicit user confirm"| Form[React Hook Form + localStorage]
-  Form --> Optimizer[Deterministic optimization engine]
-```
+`buildIntakeSystemPrompt()` (`src/lib/ai/prompt.ts`) builds instructions dynamically from `catalog.ts` and `workloads/schema.ts` so there is no second model list. User input is wrapped in `<user_workload_description>` tags with literal closing tags escaped.
 
-- **Server-only boundary:** `POST /api/intake` (`src/app/api/intake/route.ts`, `runtime = "nodejs"`) delegates to `processIntakeRequest()` (`src/lib/ai/intake-service.ts`). API keys, Redis tokens, and `RATE_LIMIT_SECRET` are strictly server-side environment variables and never exposed via `NEXT_PUBLIC_`, responses, logs, or URLs (`x-goog-api-key` header used instead of query string).
-- **Schema & normalization:** `src/features/intake/schema.ts` defines a strict extraction schema separate from `workloadsSchema` so incomplete drafts can be reviewed safely. Unknown keys are rejected (`z.strictObject` / `additionalProperties: false`). Shorthand (`40k`, `2M`) and calendar conversions (`daily × 30`, `weekly × 52/12`, `yearly / 12`) run deterministically in TypeScript. Hallucinated model IDs, unsupported providers, and mismatched provider/model pairs are cleared and flagged.
-- **Prompt & token limits:** `buildIntakeSystemPrompt()` (`src/lib/ai/prompt.ts`, 3,685 UTF-8 bytes) pulls providers, model IDs, tasks, and quality tiers directly from `src/features/pricing/catalog.ts` and `src/features/workloads/schema.ts`. User input is capped at 3,000 characters (HTTP body capped at 16,384 bytes before JSON parsing), wrapped separately in `<user_workload_description>` tags with closing tags escaped. Provider output is capped at `maxOutputTokens: 4096` (covers response + thinking tokens) and 65,536 bytes, with a 15-second `AbortSignal.timeout` and zero automatic retries.
-- **Rate limiting (reusable for Day 5):** `createRateLimiter()` (`src/lib/security/rate-limit.ts`) executes an atomic fixed-window Lua script against Upstash Redis REST (`src/lib/security/redis.ts`). Intake enforces 5 requests per 10 minutes per client key, returning HTTP 429 with `Retry-After`. Raw IPs are never stored — `hashClientIdentifier()` (`src/lib/security/client-ip.ts`) computes a truncated HMAC-SHA256 using `RATE_LIMIT_SECRET`. Only explicitly trusted proxy headers are read (`x-vercel-forwarded-for` on Vercel or `TRUSTED_IP_HEADER` elsewhere); missing headers collapse into a shared `"untrusted-client"` bucket.
-- **Atomic daily spend cap:** `createDailyBudgetGuard()` (`src/lib/ai/budget.ts`) reserves worst-case cost in integer micro-USD (`BigInt` upward rounding) inside Redis using an atomic Lua check-and-increment script (`prefix:ai:budget:v1:<YYYY-MM-DD>`, 48-hour TTL). The cap cannot exceed `$5.00/day` (`5,000,000` micro-USD); default `AI_DAILY_BUDGET_USD=4.50` leaves a `$0.50` margin. Daily reset is **UTC midnight**; each request pins its reservation to the UTC day computed before reserving, including calls crossing midnight. Reservations are **never released** on timeout, network error, invalid JSON, or uncertain billing.
-- **Worst-case reservation math (`gemini-3.5-flash-lite`):** `$0.30/1M` input and `$2.50/1M` output (including thinking tokens), checked 2026-12-22. `upperBoundInputTokens = ceil((systemPromptBytes + jsonSchemaBytes + userPayloadBytes) × 5 / 4) + 512`, `maxOutputTokens = 4096`, plus a `+10%` safety multiplier rounded up:
-  - Typical sample (~175 ASCII chars): `14,285` micro-USD (`$0.014285`)
-  - Max 3,000 ASCII chars: `15,451` micro-USD (`$0.015451`)
-  - Worst-case 3,000 3-byte BMP chars (9,057 wrapped bytes): `17,926` micro-USD (`$0.017926`)
-- **Failure behavior & privacy:** Missing config, disabled flag (`AI_INTAKE_ENABLED=false`), Redis outage, unverified model ID, or exhausted budget all **fail closed** without calling the LLM. Errors return safe user-friendly codes/messages and preserve existing manual workloads. Raw plain-English descriptions are never persisted to `localStorage`; only confirmed, validated workloads are saved locally.
-- **Scaling & unverified assumptions:** Upstash Redis keeps rate limiting and budget reservations shared across serverless instances. Live Gemini API behavior, real-world latency, and real Upstash Redis integration require credentials and manual verification (see `TESTS.md`). Provider-side spending alerts/caps in Google Cloud should still be configured as a second layer of defense.
+`src/features/intake/schema.ts` splits extraction validation from final `workloadsSchema` validation so incomplete drafts can be reviewed safely:
 
-## Planned end-to-end flow
+- `EXTRACTION_RESPONSE_JSON_SCHEMA` (sent to Gemini) keeps object shape, `required`, `additionalProperties: false`, and enums, but omits `minLength`/`maxLength`, `minItems`/`maxItems`, and `minimum`/`maximum` because Gemini returned HTTP `400 INVALID_ARGUMENT` (`"too many states for serving"`) on the bounded schema.
+- `rawExtractionResponseSchema` (Zod on the server) enforces every strict range, length, array limit, finite-number check, and unknown-key rejection.
+- TypeScript handles shorthand parsing (`40k`, `~2M`) and calendar conversions (`daily × 30`, `weekly × 52/12`, `yearly / 12`).
+- `resolveCatalogProviderAndModel()` clears hallucinated IDs, unsupported providers, mismatched pairs, and unsupported legacy models like `GPT-4o`.
+- `deduplicateWarnings()` drops redundant LLM model warnings when a canonical server warning exists.
+- `reconcileProvenanceWithAssumptions()` coerces `explicit` badges to `inferred` if an assumption note marks the field as assumed, estimated, or inferred.
 
-Plain-English input -> server rate limit and atomic budget reservation -> bounded structured LLM output -> Zod validation -> editable review with inferred-field markers -> deterministic optimization -> private database report -> redacted public URL and dynamic OG image -> transactional email. Day 4 implements plain-English intake through editable review; Day 5 covers database persistence, email delivery, public redacted reports, OG images, and deployment.
+## Rate limiting and daily spend cap
 
-At 10,000 reports/day: stateless endpoints, indexed Postgres report IDs, shared Redis budgets, idempotent writes/email jobs, cached immutable price versions and public report rendering, explicit retention and observability. Measure demand before adding infrastructure. No scaling or latency results have been measured.
+- **Rate limiting (`src/lib/security/rate-limit.ts`):** Reusable atomic fixed-window Lua script on Upstash Redis (`prefix:rl:v1:<namespace>:<hmacKey>`). Intake uses `5` requests per `10` minutes per IP and returns HTTP `429` with `Retry-After`. Day 5 lead capture can reuse `createRateLimiter({ namespace: "lead-capture", ... })`.
+- **IP privacy (`src/lib/security/client-ip.ts`):** Reads only `x-vercel-forwarded-for` on Vercel or an explicit `TRUSTED_IP_HEADER` elsewhere. Missing headers collapse into `"untrusted-client"` instead of trusting spoofable `x-forwarded-for`. Raw IPs are hashed with `HMAC-SHA256(RATE_LIMIT_SECRET, ip)` (truncated to 32 hex chars).
+- **Atomic daily budget (`src/lib/ai/budget.ts`):** Calculates a conservative worst-case reservation in integer micro-USD using `BigInt` upward rounding over `systemPromptBytes + jsonSchemaBytes + userPayloadBytes` (`× 5/4 + 512` overhead tokens) plus `maxOutputTokens = 4,096` (covers response and thinking tokens) and a `+10%` margin. For `gemini-3.5-flash-lite` (`$0.30/1M` input, `$2.50/1M` output, checked `2026-12-22`), reservations are around `$0.014–$0.018` per request.
+- **UTC boundary and failure safety:** Keys use `prefix:ai:budget:v1:<YYYY-MM-DD>` (48h TTL) computed once before reserving, so cross-midnight calls stay pinned to their reservation day. Reservations are never released on timeout (`15s`), network errors, invalid JSON, or HTTP `5xx`. `AI_DAILY_BUDGET_USD` cannot exceed `5.00` (default `4.50`).
+
+## Failure handling, privacy, and secrets
+
+- Missing config, `AI_INTAKE_ENABLED=false`, unverified model IDs, Redis errors, exhausted budget, and provider failures all **fail closed** and leave the manual calculator working.
+- Existing manual workloads are never overwritten on extraction failure.
+- Dev-only structured diagnostics (`NODE_ENV !== "production"`) record stage, HTTP status, Google error status, and Zod paths with API keys scrubbed; raw user text is never logged.
+- Only confirmed, validated workloads persist in `localStorage`. Secrets live exclusively in server-side env vars and `.env.local` (git-ignored).
+
+## Current limitations
+
+- App-level `$5/day` cap protects only this app's `POST /api/intake` route; it cannot stop someone from spending the same Gemini key outside Prefix.
+- Model pricing and quality tiers are checked snapshots, not live feeds or benchmark runs across a unified test set.
+- Output limits for Mistral models and cache write/storage terms for several non-Claude providers remain unverified.
+- No database, email delivery, shareable URLs, analytics, or live deployment exist yet.
+- Optimizer time complexity is `O(W × M log M)` where `W <= 20` and `M = 18` — instantaneous in the browser today.
+
+## Planned architecture (Days 5–6 and 10,000 reports/day)
+
+**Not yet implemented:**
+
+- **Day 5–6:** Postgres/Supabase storage for leads and immutable optimization reports, transactional email (e.g., Resend), redacted public report URLs (`/r/[id]`), dynamic OG images, lead-capture rate limiting, and Vercel deployment.
+- **At 10,000 reports/day:** Stateless route handlers behind CDN caching for immutable report pages and versioned pricing snapshots; indexed Postgres lookups and idempotent report/email writes; background queue for email retries; shared Upstash Redis sized for peak rate-limit and budget traffic; structured telemetry (real token usage vs. conservative reservations) and alert thresholds; explicit data retention policies. Measure actual traffic before adding queues or read replicas.

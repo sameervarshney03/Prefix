@@ -33,6 +33,21 @@ Each cell below inherits the row's evidence link and note. The machine-readable 
 
 F = Frontier, S = Standard, E = Economy. An asterisk means minimum capability is **unproven**, so that pair is excluded even for “Cheapest that works.” This is a conservative product rule, not a claim that the model cannot do the task. Mistral alternatives are excluded until I verify their maximum output limits.
 
+## Catalog coverage and exclusions
+
+All six required providers are represented with official pricing checked on `2026-12-20`:
+
+- **OpenAI (3 models):** flagship (`gpt-6.3-astra`), mid (`gpt-6.2-sol`), small (`gpt-6-luna`).
+- **Anthropic (4 models):** flagship (`claude-fable-5-2`, `claude-opus-5-5`), mid (`claude-sonnet-5-5`), small (`claude-haiku-5-5`).
+- **Google Gemini (3 models):** flagship (`gemini-4-carbon`), mid (`gemini-4-neon`), small (`gemini-4-hydrogen`).
+- **Mistral AI (4 models):** `mistral-large-4-0`, `mistral-small-4-0-26-03`, `ministral-3-8b-25-12`, `ministral-3-3b-25-12` (available for manual baselines; excluded from optimization recommendations because maximum output limits weren't verified).
+- **DeepSeek (2 models):** `deepseek-v4-pro` and `deepseek-flash` (only two current applicable pay-as-you-go text models verified in this snapshot).
+- **Groq (2 models):** `openai/gpt-oss-120b` and `openai/gpt-oss-20b` (only two current production pay-as-you-go models verified; enterprise contact-sales models excluded).
+
+### Why `GPT-4o` is marked unsupported
+
+During live intake testing, `GPT-4o` was flagged as unsupported and cleared for manual selection. That's intentional: the verified `2026-12-20` OpenAI catalog in `src/features/pricing/catalog.ts` contains only `gpt-6.3-astra`, `gpt-6.2-sol`, and `gpt-6-luna`. Prefix refuses to invent unverified prices or silently substitute another model, so any mention of `GPT-4o` stays unresolved until verified official pricing is added.
+
 ## Eligibility
 
 “Must stay frontier” allows only Frontier models for the selected task. “Good enough is fine” allows Frontier and Standard. “Cheapest that works” includes every tier that passes the minimum capability flag, context window and known output limit. I sort eligible alternatives by monthly cost; Phase 2 does not apply recommendations. In Phase 3, a switch with zero or negative savings should not be shown as a saving; the baseline remains available.

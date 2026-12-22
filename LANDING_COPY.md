@@ -1,4 +1,4 @@
-# Landing copy — Phase 1
+# Landing copy
 
 Hero headline (6 words): **Your AI bill could be smaller.**
 
@@ -10,14 +10,18 @@ Tagline: **Spend less on AI. See exactly how.**
 
 ## Brand positioning
 
-I chose Prefix as a reference to prompt prefix caching: reusing previously processed prompt content can reduce LLM costs. The name also fits the broader product goal of finding unnecessary spend through better model selection, caching, batching and routing. It is short, developer-friendly and technically relevant to the people I’m building for.
+I chose the name Prefix as a reference to prompt prefix caching, where reusing repeated prompt content lowers LLM inference cost. It fits the product's goal of spotting avoidable spend across model choice, caching, batching, and routing, and it's short and familiar to developers.
 
-Social proof block (customer research, not a Prefix endorsement): **M.P., developer behind ProspectAI:** “I would need to see quality of the output doesn’t drop with cheaper costs” He permitted attribution by initials. This shows a real concern behind the product, without claiming that he uses or endorses Prefix. The interactive hero remains labeled Example data, not a benchmark. I have no measured customer outcome or approved product testimonial to claim.
+## Social proof block
+
+**Mocked/illustrative preview note:** The hero cost preview is explicitly labeled **Example data** and is not a customer benchmark or measured Prefix result.
+
+**Customer research quote (not a Prefix product endorsement):** **M.P., developer behind ProspectAI:** “I would need to see quality of the output doesn’t drop with cheaper costs.” He gave permission to quote him by initials. I don't yet have a paying customer or measured Prefix savings outcome to quote.
 
 ## FAQ
 
-1. Is my data stored? Valid drafts persist in this browser only; no backend receives workloads in Phase 1. Reset replaces the local draft.
-2. How accurate is this? Standard published rates and supplied token averages estimate baseline spend; tools, retries, taxes, premiums and discounts can change invoices.
-3. Will a cheaper model work just as well? Not necessarily. Price comparisons do not establish suitability; task-based recommendations are planned.
-4. Do I need an API key or account? No, neither is required.
-5. Can I share or email my report? Not yet. Phase 5 will add report persistence and delivery.
+1. **Is my data stored?** Valid confirmed workloads are saved in this browser's `localStorage` so your draft survives reloads. If you use **Describe your workload**, your plain-English text is sent to `POST /api/intake` only when you click **Extract workload** and isn't saved to `localStorage`. Don't enter secrets or confidential customer data. Backend report storage isn't built yet (Day 5).
+2. **How accurate is this?** Estimates use your token counts and published standard text rates checked on 20 December 2026. Real invoices can differ due to reasoning tokens, tool fees, retries, taxes, regional premiums, and negotiated discounts.
+3. **Will a cheaper model work just as well?** Not always. The analysis checks task-specific quality tiers and technical context/output limits, but every placement is a starting judgment. Test any model change on your own prompts before switching production traffic.
+4. **Do I need an API key or account?** No. The manual calculator and deterministic savings analysis need neither an account nor an API key.
+5. **Can I share or email my report?** Not yet. Saved reports, redacted public links, and email delivery are planned for Day 5.

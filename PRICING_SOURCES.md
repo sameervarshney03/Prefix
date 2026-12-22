@@ -130,3 +130,12 @@ I checked this catalogue on 2026-12-20. Version: `2026-12-20.1`. Rates are USD p
 The baseline uses paid synchronous input and output prices, with long-context rules when applicable. It does not assume cache hits, batch eligibility, off-peak timing, free quotas, or negotiated discounts. Unknown and unsupported are separate states, not $0. Pricing and technical limits come from the TypeScript catalogue; this document is generated from that same file.
 
 DeepSeek publishes lower off-peak rates, but the baseline uses its peak rate because a monthly workload does not specify request timing. Mistral output limits were not verified; those models are available for a manual baseline but excluded from alternative eligibility until I can confirm the limit. Groq has only two current pay-as-you-go general models in this snapshot. Google’s implicit cache discounts are not guaranteed. Google has announced a Gemini 4 caching price change for 2027-01-12, so these cache terms must be refreshed then. Minimum cache length is left unknown where model-specific rules were not verified.
+
+## Fictional assignment assumption (not a provider rate)
+
+- **Meterline committed-capacity discount:** `20%` applied only to the remaining optimized monthly spend in a separate comparison block. This is a fictional assignment assumption, not a published provider discount, and it doesn't affect the main savings headline or the `$50`/`$1,000` CTA thresholds.
+
+## Day 4 intake LLM model (not in calculator catalog)
+
+- Gemini 3.5 Flash-Lite (`gemini-3.5-flash-lite`): input `$0.30` / output `$2.50` per 1M tokens (output includes thinking tokens; cache read `$0.03` per 1M tokens not relied upon for the budget cap) — https://ai.google.dev/gemini-api/docs/pricing — checked 2026-12-22.
+  - Used exclusively by `POST /api/intake` for plain-English workload extraction (`src/lib/ai/config.ts`). It is deliberately kept separate from the calculator's 18-model optimization catalog.

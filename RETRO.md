@@ -1,25 +1,34 @@
 # Retrospective
 
-## A bug from Phase 1
+This draft covers Days 1–4 using real work from the repo. I'll fill in the self-rating after the six-day build.
 
-My workload cards initially had an invisible expand/collapse button. The browser tests could edit and duplicate workloads but timed out when they tried to collapse one. The cause was a CSS naming collision: the custom class `collapse` also matched Tailwind's visibility utility. Renaming it to `workload-toggle` restored the control, and the interaction tests passed.
+## 1. Hardest bug encountered
 
-This investigation happened during the Codex-assisted implementation. The test failure, fix and rerun are recorded in DEVLOG.md and TESTS.md.
+The hardest bug was on Day 4 when clicking **Extract workload** returned `502 PROVIDER_UNAVAILABLE` in 2.9 seconds right after I configured `.env.local`. At first I couldn't tell if Redis, the Gemini API key, the model ID, or the payload was broken. I isolated the pieces one by one: a non-destructive Upstash Redis `PING` returned HTTP `200 PONG`, and a minimal structured-output request to `gemini-3.5-flash-lite` returned HTTP `200`. That narrowed the fault to the full request payload.
 
-## Decisions across the build
+When I sent the exact `EXTRACTION_RESPONSE_JSON_SCHEMA`, Gemini returned HTTP `400 INVALID_ARGUMENT` saying the schema produced a constraint with too many states for serving. Combining `maxLength`, `minItems`/`maxItems`, and `minimum`/`maximum` across 27 fields blew past Gemini's grammar-compiler limit. Worse, `provider.ts` mapped every non-401/403 status to `unavailable`, hiding the real `400`. Removing those length, count, and numeric bounds from the provider-facing JSON Schema while keeping all strict bounds in Zod fixed it, and adding dev-only diagnostics stops future HTTP errors from being masked.
 
-I've kept the first phase focused on baseline costs. The six-provider catalogue, quality tiers and optimization logic come next. I'll assess decisions I changed once there is more of the build to compare.
+_(Earlier on Day 1, a Tailwind class collision hid the workload expand/collapse button because `collapse` matched Tailwind's utility; renaming it to `workload-toggle` fixed that too.)_
 
-## Intake prompt evolution
+## 2. A decision I reversed
 
-I haven't implemented plain-English intake yet. Phase 4 will introduce the prompt, structured output, inferred-field review and manual fallback. There are no prompt experiments to report yet.
+I originally tried to push every validation constraint (`maxLength`, `minItems`/`maxItems`, `minimum`, and `maximum`) straight into the JSON Schema sent to Gemini. My reasoning was that catching invalid outputs during decoding would be cleaner and safer than relying on server checks alone.
 
-## How I used AI
+Live testing changed my mind. Gemini rejected the heavily bounded schema with HTTP `400`, so strict decoding actually broke extraction instead of protecting it. I reversed that approach and split responsibilities: Gemini gets a compact structural schema (field names, types, `required`, `additionalProperties: false`, and enums), while Zod (`rawExtractionResponseSchema`) remains the single strict gate on the server. The trade-off is that Gemini can occasionally produce an out-of-range value that triggers a `502`, yet the endpoint works reliably and every business limit lives in one TypeScript file.
 
-I used OpenAI Codex for requirements analysis, official-source research, architecture, UI implementation, calculation logic, tests and documentation. The generated code was checked with lint, TypeScript, unit tests, a production build and browser tests. Browser testing caught the hidden workload toggle in the generated implementation; screenshot review caught mobile heading spacing.
+A smaller Day 3 reversal followed the same pattern: browser screenshots showed zero-value waterfall steps looked like tiny savings bars, so I dropped those bars and printed `$0.00` explicitly.
 
-Cost calculations use deterministic TypeScript, not an LLM. The app makes no runtime AI calls in Phase 1. AI assistance with building the project is separate from the intake feature planned for Phase 4.
+## 3. Intake prompt evolution and a real breaking input
 
-## Self-rating
+The first prompt passed all mocked tests, and I didn't hit a syntax crash from weird wording. Two real issues did show up once I moved from mocks to live `gemini-3.5-flash-lite` calls:
 
-I'll assess the full project after the six-day build.
+- **Schema compatibility error (not an input-specific prompt break):** The first live request failed because `EXTRACTION_RESPONSE_JSON_SCHEMA` had too many constraint states, not because of confusing user text. Simplifying the provider schema solved that separately from the prompt wording.
+- **Live output mismatches on a real two-workload prompt:** Testing `"We run a support chatbot using GPT models, around 40k requests per month with long system prompts. We also have a nightly classification job processing 200k tickets per month."` exposed two issues in the output contract. First, both Gemini and the server emitted warnings about unresolved models, leaving duplicate messages in the review UI. Second, Gemini could write `"Assumed..."` or `"Inferred..."` inside `assumptions` while still tagging a field `explicit`. I tightened the prompt's provenance-consistency rule in `src/lib/ai/prompt.ts` and added deterministic `deduplicateWarnings()` and `reconcileProvenanceWithAssumptions()` helpers in `src/features/intake/schema.ts`.
+
+## 4. How I used AI coding tools
+
+I used OpenAI Codex in Days 1–3 and Google Antigravity / Gemini in Day 4 to help plan structure, check official docs, write TypeScript/React code, draft tests, and update docs. I ran `eslint`, `tsc --noEmit`, Prettier, Vitest, Playwright against the production build, and manual localhost browser checks on every change.
+
+The app's cost math and eligibility checks stay completely deterministic in TypeScript; using AI to help build the project is separate from the runtime intake endpoint. Two real catches stood out during verification. First, the generated Playwright test `manual mode works when AI intake is disabled` only passed when `.env.local` didn't exist; once live keys were configured, it hit the real `/api/intake` route instead of mocking `503 AI_DISABLED`. Mocking that route fixed it so running E2E locally doesn't spend real API credits. Second, the first `BigInt` budget implementation used `0n`-style literals, which failed `tsc --noEmit` under the repo's `ES2017` target until I switched them to `BigInt(...)` calls.
+
+## 5. Self-rating (1–10)
