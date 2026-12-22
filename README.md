@@ -12,7 +12,7 @@ The name is short, developer-friendly and technically relevant to the audience w
 
 ## Quick start
 
-Node.js 22.16+ and npm. No API keys, accounts or environment variables are needed for the current calculator.
+Node.js 22.16+ and npm. No API keys, accounts or environment variables are needed for the manual calculator and deterministic optimization dashboard.
 
 ```sh
 npm ci
@@ -21,9 +21,23 @@ npm run dev
 
 Open http://localhost:4317. For production: `npm run build` then `npm run start`.
 
+### Optional: enabling plain-English AI intake
+
+Copy `.env.example` to `.env.local` and leave `AI_INTAKE_ENABLED=false` to run safely without external services. To enable live extraction through `POST /api/intake`, configure all of the following server-only variables:
+
+- `AI_INTAKE_ENABLED=true`
+- `GEMINI_API_KEY` — dedicated Google Gemini API key (with provider-side budget alerts)
+- `GEMINI_MODEL=gemini-3.5-flash-lite` — verified model ID in `src/lib/ai/config.ts`
+- `UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN` — shared Redis store for atomic rate limiting and daily spend reservations
+- `RATE_LIMIT_SECRET` — random secret (≥16 chars) for HMAC-SHA256 IP hashing
+- `AI_DAILY_BUDGET_USD=4.50` — hard daily cap in USD (cannot exceed `5.00`)
+- `TRUSTED_IP_HEADER` — optional outside Vercel (Vercel uses `x-vercel-forwarded-for` automatically)
+
+Live AI fails closed whenever any required variable or Redis is missing/unavailable. Manual entry remains fully functional in every failure state. Never put secrets in `NEXT_PUBLIC_` variables.
+
 Checks: `npm run lint`, `npm run typecheck`, `npm run test`, `npm run build`, `npm run test:e2e`. Install the browser with `npx playwright install chromium` first. CI installs its own browser.
 
-Deployment plan: import this repository into Vercel, select Next.js, leave the root directory unchanged and use the npm lockfile. No environment variables are required. Verify the deployed site and Lighthouse in Phase 6.
+Deployment plan: import this repository into Vercel, select Next.js, leave the root directory unchanged and use the npm lockfile. Manual mode requires no environment variables; live AI intake requires the variables above. Verify the deployed site and Lighthouse in Phase 6.
 
 ## Status and screenshots
 

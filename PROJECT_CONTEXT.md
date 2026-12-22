@@ -2,7 +2,7 @@
 
 ## Product and scope
 
-Prefix: “Spend less on AI. See exactly how.” Free transparent LLM cost optimizer for fictional Meterline. User development window: 19–24 Dec 2026. **Phases 1–3 implemented.**
+Prefix: “Spend less on AI. See exactly how.” Free transparent LLM cost optimizer for fictional Meterline. User development window: 19–24 Dec 2026. **Phases 1–4 implemented (live AI awaiting external credentials).**
 
 ## Stack and structure
 
@@ -14,11 +14,11 @@ Landing sections and anchor navigation; 18 priced models across six providers; m
 
 ## Decisions and limitations
 
-No runtime AI, backend, email, shared reports, deployed URL, measured Lighthouse or analytics. The Phase 3 analysis models technical savings but does not make provider API calls or execute model switches. Prices are checked snapshots; unknown cache/batch terms do not enter savings. Quality tiers and hit/routing assumptions need real-task evaluation. The 20% Meterline commitment is hypothetical and shown separately. System fonts avoid font downloads. No secrets or paid services.
+Live AI intake (`POST /api/intake`) is implemented but disabled by default (`AI_INTAKE_ENABLED=false`) pending external Gemini/Upstash credentials; no backend database, email, shared reports, deployed URL, measured Lighthouse or analytics exist yet. The Phase 3 analysis models technical savings but does not make provider API calls or execute model switches. Prices are checked snapshots; unknown cache/batch terms do not enter savings. Quality tiers and hit/routing assumptions need real-task evaluation. The 20% Meterline commitment is hypothetical and shown separately. System fonts avoid font downloads. No secrets or paid services are active.
 
 ## Run
 
-`npm ci`; `npm run dev` (Windows reserves port 3000). Checks: `npm run lint`, `npm run typecheck`, `npm run test`, `npm run build`, `npm run test:e2e`, `npm run format:check`. Browser install: `npx playwright install chromium`. Day 3 local verification: 62 unit cases and 17 production browser tests passed; lint, strict typecheck and production build passed. Phase 3 results screenshots are under docs/screenshots. Details: TESTS.md.
+`npm ci`; `npm run dev` (Windows reserves port 3000). Checks: `npm run lint`, `npm run typecheck`, `npm run test`, `npm run build`, `npm run test:e2e`, `npm run format:check`. Browser install: `npx playwright install chromium`. Day 4 local verification: 90 unit cases (28 new Day 4 mocked tests) and 23 production browser tests (6 new Day 4 intake tests) passed; lint, strict typecheck and production build passed. Live Gemini/Redis tests await credentials. Details: TESTS.md.
 
 ## Assignment compliance checklist
 
@@ -30,8 +30,8 @@ No runtime AI, backend, email, shared reports, deployed URL, measured Lighthouse
 - [x] Model, cache, batch, routing and optional committed-capacity scenarios; ordered ledger and no-double-counting tests.
 - [x] Results: top three eligible options, lever chart, monthly optimized spend, annual savings and simulator.
 - [x] Threshold-based consultation/report/alert messaging, with actions honestly disabled until backend integration.
-- [ ] AI extraction, schema validation, inferred markers, user review, failure/manual fallback; at least two LLM validation tests.
-- [ ] IP limits, maximum input, hard $5/day spend cap with concurrent-safe storage.
+- [x] AI extraction, schema validation, inferred markers, user review, failure/manual fallback; 28 Day 4 unit tests and 6 browser tests (mocked provider/Redis; live credentials not yet configured).
+- [x] IP limits, maximum input, hard $5/day spend cap with concurrent-safe atomic Redis Lua storage design (mocked unit tests; real Upstash integration test pending credentials).
 - [ ] Backend lead/report storage, optional company/role/spend, transactional email.
 - [ ] Unique public redacted URLs, dynamic OG image and Twitter/X tags.
 - [ ] Live deployed URL; mobile Lighthouse >=85 performance, >=90 accessibility/best practices.
@@ -43,4 +43,4 @@ No runtime AI, backend, email, shared reports, deployed URL, measured Lighthouse
 
 ## Exact next phase
 
-Phase 4: build bounded plain-English intake through a server endpoint, validate structured output, mark inferred fields for review and preserve a clear manual fallback. Add at least two LLM-output validation tests. Keep the existing deterministic optimizer independent of the LLM. My Day 3 hours and personal learning are recorded in BUILD_LOG.md.
+Phase 5: configure external Gemini API + Upstash Redis + `RATE_LIMIT_SECRET` credentials (optional for manual mode, required for live AI intake), build backend lead/report storage (reusing `createRateLimiter` in `src/lib/security/rate-limit.ts`), transactional email, unique redacted public report URLs with dynamic OG image / Twitter tags, and deploy. Verify live AI extraction and real Redis concurrency after configuring credentials.

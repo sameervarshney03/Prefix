@@ -45,12 +45,36 @@ With one task type and one quality requirement per workload, a full eligible mod
 
 With W workloads and M catalogue models, eligibility scans and candidate sorting are O(W × M log M); each candidate costs constant time for up to two traffic segments. W is capped at 20 and M is currently 18. The calculator makes no provider API calls. Savings exclude actual discounts already on the user's invoice, routing operations, retries, tools, taxes, premiums and quality evaluation costs. A multi-agent pipeline run may involve several API requests; users should enter provider usage counts, not assume one run equals one request. Model tiers remain informed judgments and every recommended switch requires representative-prompt evaluation.
 
+## Day 4 AI-powered plain-English intake flow
+
+```mermaid
+flowchart LR
+  User[Plain-English description] --> UI[IntakePanel client UI]
+  UI -->|"POST /api/intake (<=16KB)"| Route[Next.js Route Handler]
+  Route --> Config[Fail-closed config check]
+  Config --> RL[Redis Lua rate limiter 5/10m/IP]
+  RL --> Budget[Redis Lua atomic micro-USD reserve]
+  Budget --> Gemini[Gemini 3.5 Flash-Lite REST adapter]
+  Gemini --> Parse[Strict Zod + deterministic normalizer]
+  Parse --> Review[Editable IntakeReview UI]
+  Review -->|"Explicit user confirm"| Form[React Hook Form + localStorage]
+  Form --> Optimizer[Deterministic optimization engine]
+```
+
+- **Server-only boundary:** `POST /api/intake` (`src/app/api/intake/route.ts`, `runtime = "nodejs"`) delegates to `processIntakeRequest()` (`src/lib/ai/intake-service.ts`). API keys, Redis tokens, and `RATE_LIMIT_SECRET` are strictly server-side environment variables and never exposed via `NEXT_PUBLIC_`, responses, logs, or URLs (`x-goog-api-key` header used instead of query string).
+- **Schema & normalization:** `src/features/intake/schema.ts` defines a strict extraction schema separate from `workloadsSchema` so incomplete drafts can be reviewed safely. Unknown keys are rejected (`z.strictObject` / `additionalProperties: false`). Shorthand (`40k`, `2M`) and calendar conversions (`daily × 30`, `weekly × 52/12`, `yearly / 12`) run deterministically in TypeScript. Hallucinated model IDs, unsupported providers, and mismatched provider/model pairs are cleared and flagged.
+- **Prompt & token limits:** `buildIntakeSystemPrompt()` (`src/lib/ai/prompt.ts`, 3,685 UTF-8 bytes) pulls providers, model IDs, tasks, and quality tiers directly from `src/features/pricing/catalog.ts` and `src/features/workloads/schema.ts`. User input is capped at 3,000 characters (HTTP body capped at 16,384 bytes before JSON parsing), wrapped separately in `<user_workload_description>` tags with closing tags escaped. Provider output is capped at `maxOutputTokens: 4096` (covers response + thinking tokens) and 65,536 bytes, with a 15-second `AbortSignal.timeout` and zero automatic retries.
+- **Rate limiting (reusable for Day 5):** `createRateLimiter()` (`src/lib/security/rate-limit.ts`) executes an atomic fixed-window Lua script against Upstash Redis REST (`src/lib/security/redis.ts`). Intake enforces 5 requests per 10 minutes per client key, returning HTTP 429 with `Retry-After`. Raw IPs are never stored — `hashClientIdentifier()` (`src/lib/security/client-ip.ts`) computes a truncated HMAC-SHA256 using `RATE_LIMIT_SECRET`. Only explicitly trusted proxy headers are read (`x-vercel-forwarded-for` on Vercel or `TRUSTED_IP_HEADER` elsewhere); missing headers collapse into a shared `"untrusted-client"` bucket.
+- **Atomic daily spend cap:** `createDailyBudgetGuard()` (`src/lib/ai/budget.ts`) reserves worst-case cost in integer micro-USD (`BigInt` upward rounding) inside Redis using an atomic Lua check-and-increment script (`prefix:ai:budget:v1:<YYYY-MM-DD>`, 48-hour TTL). The cap cannot exceed `$5.00/day` (`5,000,000` micro-USD); default `AI_DAILY_BUDGET_USD=4.50` leaves a `$0.50` margin. Daily reset is **UTC midnight**; each request pins its reservation to the UTC day computed before reserving, including calls crossing midnight. Reservations are **never released** on timeout, network error, invalid JSON, or uncertain billing.
+- **Worst-case reservation math (`gemini-3.5-flash-lite`):** `$0.30/1M` input and `$2.50/1M` output (including thinking tokens), checked 2026-12-22. `upperBoundInputTokens = ceil((systemPromptBytes + jsonSchemaBytes + userPayloadBytes) × 5 / 4) + 512`, `maxOutputTokens = 4096`, plus a `+10%` safety multiplier rounded up:
+  - Typical sample (~175 ASCII chars): `14,285` micro-USD (`$0.014285`)
+  - Max 3,000 ASCII chars: `15,451` micro-USD (`$0.015451`)
+  - Worst-case 3,000 3-byte BMP chars (9,057 wrapped bytes): `17,926` micro-USD (`$0.017926`)
+- **Failure behavior & privacy:** Missing config, disabled flag (`AI_INTAKE_ENABLED=false`), Redis outage, unverified model ID, or exhausted budget all **fail closed** without calling the LLM. Errors return safe user-friendly codes/messages and preserve existing manual workloads. Raw plain-English descriptions are never persisted to `localStorage`; only confirmed, validated workloads are saved locally.
+- **Scaling & unverified assumptions:** Upstash Redis keeps rate limiting and budget reservations shared across serverless instances. Live Gemini API behavior, real-world latency, and real Upstash Redis integration require credentials and manual verification (see `TESTS.md`). Provider-side spending alerts/caps in Google Cloud should still be configured as a second layer of defense.
+
 ## Planned end-to-end flow
 
-Plain-English input -> server rate limit and atomic budget reservation -> bounded structured LLM output -> Zod validation -> editable review with inferred-field markers -> deterministic optimization -> private database report -> redacted public URL and dynamic OG image -> transactional email. The deterministic optimization stage is implemented; the intake and later backend stages are future work.
-
-Only intake may use an LLM. Planned timeout, input/token bounds, per-IP shared rate limits and atomic daily spend reservations must fail closed at $5/day. Provider usage reconciliation must include concurrent requests, failures and retries; an in-process counter is insufficient. Manual entry remains available after timeout or cap exhaustion.
-
-The implemented optimizer produces an ordered cost ledger instead of summing independent baseline-relative claims. Model eligibility and task-specific quality evidence precede any candidate model switch. Provider-specific compatibility and mutually exclusive replacement/routing are encoded in scenario evaluation. Real-task quality validation and measured cache hit rates remain open work.
+Plain-English input -> server rate limit and atomic budget reservation -> bounded structured LLM output -> Zod validation -> editable review with inferred-field markers -> deterministic optimization -> private database report -> redacted public URL and dynamic OG image -> transactional email. Day 4 implements plain-English intake through editable review; Day 5 covers database persistence, email delivery, public redacted reports, OG images, and deployment.
 
 At 10,000 reports/day: stateless endpoints, indexed Postgres report IDs, shared Redis budgets, idempotent writes/email jobs, cached immutable price versions and public report rendering, explicit retention and observability. Measure demand before adding infrastructure. No scaling or latency results have been measured.

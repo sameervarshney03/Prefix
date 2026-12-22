@@ -45,3 +45,23 @@ Local results: `npm run test` passed 40 tests; `npm run typecheck`, `npm run bui
 I added `tests/unit/optimization.test.ts` for complete-strategy selection, a synthetic $1,000→$600→$500→$450 reconciliation, model quality and context restrictions, cold cache writes, cache break-even math, unsupported prices, batch-only and cache-plus-batch cases, replacement/routing exclusivity, multi-workload aggregation, decimal precision, zero spend, CTA boundaries and repeated deterministic calculations. The real-catalogue tests include a matrix of quality, prefix and batch settings. `tests/e2e/results.spec.ts` covers the analyze flow at 1920×1080, 1440×900, 1024×768, 768×1024, 390×844 and 360×800, plus synchronized simulator values, multiple workloads, editing and threshold messages.
 
 The Day 3 local result is 62 unit tests and 17 production browser tests passed. Lint, strict type checking and production build passed. Results screenshots were captured for visual review; no horizontal overflow, page errors or console errors were observed in the six new viewport cases. Formatting passed. GitHub Actions status should be checked against the run for the pushed commit.
+
+## Phase 4 verification — 2026-12-22
+
+Added unit and browser coverage for plain-English intake, validation, abuse protection, and daily spend capping (all LLM and Redis interactions are **mocked** in automated tests; no paid API calls are made):
+
+- `tests/unit/intake-validation.test.ts` (14 unit tests): valid single/multiple workloads, explicit/normalized/inferred provenance, shorthand parsing (`40k`, `~2M`, `1.5 million`), deterministic daily/weekly/yearly conversion, ambiguous volume units, missing required fields blocking confirmation, hallucinated model IDs, unsupported providers, mismatched provider/model pairs, empty array, invalid enums, invalid percentages, negative/nonfinite/excessive values, extra unexpected keys, JSON Schema/Zod key parity, catalog coverage in system prompt, and delimiter escaping.
+- `tests/unit/intake-security.test.ts` (14 unit tests): fail-closed config validation, rejection of budgets > `$5.00/day` and unverified models, integer micro-USD upward rounding, exact budget boundary, 5-way concurrent atomic reservations, UTC midnight rollover, trusted proxy IP extraction and HMAC hashing, reusable rate limiter (`lead-capture` namespace), 5 req/10 min intake rate limit with `Retry-After`, daily budget exhaustion user message, Redis failure fail-closed, timeout without reservation release or retry, invalid JSON, empty extraction, oversized description rejected before Redis/provider, API key non-leakage, and `POST /api/intake` route handler status codes (`415`, `400`, `413`, `503`).
+- `tests/e2e/intake.spec.ts` (6 Playwright browser tests): manual mode works with AI disabled; mocked extraction enters editable review with Inferred/Missing badges, prevents duplicate submissions, blocks confirmation until missing model is fixed, and avoids persisting raw prompt text; extraction failure preserves existing manual workloads; append vs. replace protects existing workloads; 360×800 and 390×844 mobile intake/review have no horizontal overflow.
+
+Commands:
+
+- Unit tests: `npm run test`
+- Browser tests (Windows with installed Chrome): `$env:PLAYWRIGHT_CHANNEL = 'chrome'; npm run test:e2e`
+- Type check, lint, format, build: `npm run typecheck`, `npm run lint`, `npm run format:check`, `npm run build`
+
+Local results (2026-12-22):
+
+- **Unit tests (mocked for AI/Redis):** 90 passed across 5 test files (62 existing + 28 new Day 4 tests).
+- **Browser tests (production build, mocked `/api/intake` except disabled-state check):** 23 passed (17 existing + 6 new Day 4 intake tests).
+- **Live integration tests (real Upstash Redis / real Gemini API):** Not yet run (requires external credentials).

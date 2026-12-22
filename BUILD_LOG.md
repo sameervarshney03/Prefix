@@ -21,3 +21,11 @@
 **Learned:** I learned that calculating optimization savings independently can produce misleading results because multiple strategies may affect the same expenditure. Comparing complete scenarios and calculating marginal savings prevents double-counting. I also understood how cache write costs, cache hit rates and model eligibility influence actual savings. Customer feedback helped me recognize that preserving output quality is just as important as reducing expenditure.
 **Stuck on:** Browser screenshot review showed that zero-value chart steps looked like tiny savings. I removed those bars and made the zero amounts explicit. I also made the report refresh when the workload form changes.
 **Tomorrow:** I'll prepare Phase 4's plain-English intake, validation and manual fallback while keeping the cost engine deterministic.
+
+## Day 4 — 2026-12-22
+
+**Hours worked:** _[Fill in your actual hours]_
+**Shipped today:** Added plain-English workload intake (`Describe your workload` / `Enter manually`), editable review with `Explicit` / `Converted` / `Inferred` / `Missing` provenance badges, server-only `POST /api/intake` route with a Gemini `gemini-3.5-flash-lite` REST adapter (disabled by default until credentials are added), strict Zod schema + deterministic shorthand/unit normalization, reusable Upstash Redis Lua rate limiting (5 req / 10 min per HMAC-hashed IP), atomic micro-USD daily spend reservation guard (default `$4.50/day`, hard capped at `$5.00/day`), `.env.example`, documentation (`PROMPTS.md`, `ARCHITECTURE.md`, `TESTS.md`, `README.md`, `DEVLOG.md`, `PROJECT_CONTEXT.md`), and mocked unit + Playwright tests (90 unit tests and 23 browser tests passing locally). Live Gemini and Upstash Redis integration await external credentials.
+**Learned:** _[Fill in what you learned today]_
+**Stuck on:** _[Fill in what blocked or surprised you today]_
+**Tomorrow:** Configure external credentials to test live AI extraction, then build Day 5 backend lead/report storage, redacted public URLs, dynamic OG images, email delivery, and deployment.
