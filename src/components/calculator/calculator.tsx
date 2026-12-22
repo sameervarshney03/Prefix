@@ -18,8 +18,10 @@ import {
 import { aggregateCosts } from "@/lib/calculations/cost";
 import { money } from "@/lib/formatting/money";
 import { WorkloadRow } from "./workload-row";
+import { IntakePanel } from "./intake-panel";
 import { ResultsDashboard } from "@/components/results/results-dashboard";
 export function Calculator() {
+  const [inputMode, setInputMode] = useState<"describe" | "manual">("manual");
   const form = useForm<WorkloadForm>({
     resolver: zodResolver(formSchema),
     mode: "onChange",
@@ -87,11 +89,41 @@ export function Calculator() {
     }
   }, [values, ready]);
   useEffect(() => {
-    const load = () =>
+    const load = () => {
+      setInputMode("manual");
       reset({ workloads: [exampleWorkload(crypto.randomUUID())] });
+    };
     window.addEventListener("prefix:example", load);
     return () => window.removeEventListener("prefix:example", load);
   }, [reset]);
+  const existingWorkloads = Array.isArray(values?.workloads)
+    ? values.workloads
+    : [];
+  const hasMeaningfulExisting = existingWorkloads.some(
+    (w) =>
+      (typeof w?.requests === "number" && w.requests > 0) ||
+      (typeof w?.name === "string" &&
+        w.name.trim().length > 0 &&
+        w.name !== "New workload"),
+  );
+  const handleConfirmedIntake = (
+    extractedWorkloads: Workload[],
+    mode: "append" | "replace",
+  ) => {
+    if (mode === "append" && parsed.success) {
+      const merged = [...parsed.data.workloads, ...extractedWorkloads].slice(
+        0,
+        20,
+      );
+      reset({ workloads: merged });
+    } else {
+      reset({ workloads: extractedWorkloads });
+    }
+    setInputMode("manual");
+    setStorageMessage(
+      `Loaded ${extractedWorkloads.length} reviewed workload${extractedWorkloads.length !== 1 ? "s" : ""}. Saved on this device only.`,
+    );
+  };
   return (
     <section id="calculator" className="section calculator-section">
       <div className="section-heading">
@@ -104,63 +136,114 @@ export function Calculator() {
       </div>
       <div className="calculator-grid">
         <div>
-          <div className="toolbar">
-            <span>
-              {fields.length} workload{fields.length !== 1 ? "s" : ""}
-            </span>
-            <div>
-              <button
-                type="button"
-                disabled={!ready}
-                onClick={() =>
-                  reset({ workloads: [exampleWorkload(crypto.randomUUID())] })
-                }
-              >
-                Load example
-              </button>
-              <button
-                type="button"
-                disabled={!ready}
-                onClick={() =>
-                  reset({ workloads: [emptyWorkload(crypto.randomUUID())] })
-                }
-              >
-                <RotateCcw size={14} /> Reset
-              </button>
-            </div>
-          </div>
-          <form
-            onSubmit={(e) => e.preventDefault()}
-            aria-label="Workload calculator"
+          <div
+            className="intake-mode-switch"
+            role="tablist"
+            aria-label="Workload input method"
           >
-            <fieldset disabled={!ready} className="workload-fieldset">
-              {fields.map((field, index) => (
-                <WorkloadRow
-                  key={field.id}
-                  form={form}
-                  index={index}
-                  onRemove={() => remove(index)}
-                  canRemove={fields.length > 1}
-                  canDuplicate={fields.length < 20}
-                  onDuplicate={() =>
-                    append({
-                      ...getValues(`workloads.${index}`),
-                      id: crypto.randomUUID(),
-                      name: `${getValues(`workloads.${index}.name`).slice(0, 73)} (copy)`,
-                    })
+            <button
+              type="button"
+              role="tab"
+              id="tab-describe"
+              aria-selected={inputMode === "describe"}
+              aria-controls="panel-describe"
+              className={inputMode === "describe" ? "active" : ""}
+              onClick={() => setInputMode("describe")}
+            >
+              Describe your workload
+            </button>
+            <button
+              type="button"
+              role="tab"
+              id="tab-manual"
+              aria-selected={inputMode === "manual"}
+              aria-controls="panel-manual"
+              className={inputMode === "manual" ? "active" : ""}
+              onClick={() => setInputMode("manual")}
+            >
+              Enter manually
+            </button>
+          </div>
+
+          <div
+            id="panel-describe"
+            role="tabpanel"
+            aria-labelledby="tab-describe"
+            hidden={inputMode !== "describe"}
+          >
+            <IntakePanel
+              hasExistingWorkloads={hasMeaningfulExisting}
+              existingCount={fields.length}
+              onConfirm={handleConfirmedIntake}
+              onSwitchToManual={() => setInputMode("manual")}
+            />
+          </div>
+
+          <div
+            id="panel-manual"
+            role="tabpanel"
+            aria-labelledby="tab-manual"
+            hidden={inputMode !== "manual"}
+          >
+            <div className="toolbar">
+              <span>
+                {fields.length} workload{fields.length !== 1 ? "s" : ""}
+              </span>
+              <div>
+                <button
+                  type="button"
+                  disabled={!ready}
+                  onClick={() =>
+                    reset({ workloads: [exampleWorkload(crypto.randomUUID())] })
                   }
-                />
-              ))}
-              <button
-                type="button"
-                className="add-workload"
-                disabled={fields.length >= 20}
-                onClick={() => append(emptyWorkload(crypto.randomUUID()))}
-              >
-                <Plus size={17} /> Add workload <span>{fields.length}/20</span>
-              </button>
-            </fieldset>
-          </form>
+                >
+                  Load example
+                </button>
+                <button
+                  type="button"
+                  disabled={!ready}
+                  onClick={() =>
+                    reset({ workloads: [emptyWorkload(crypto.randomUUID())] })
+                  }
+                >
+                  <RotateCcw size={14} /> Reset
+                </button>
+              </div>
+            </div>
+            <form
+              onSubmit={(e) => e.preventDefault()}
+              aria-label="Workload calculator"
+            >
+              <fieldset disabled={!ready} className="workload-fieldset">
+                {fields.map((field, index) => (
+                  <WorkloadRow
+                    key={field.id}
+                    form={form}
+                    index={index}
+                    onRemove={() => remove(index)}
+                    canRemove={fields.length > 1}
+                    canDuplicate={fields.length < 20}
+                    onDuplicate={() =>
+                      append({
+                        ...getValues(`workloads.${index}`),
+                        id: crypto.randomUUID(),
+                        name: `${getValues(`workloads.${index}.name`).slice(0, 73)} (copy)`,
+                      })
+                    }
+                  />
+                ))}
+                <button
+                  type="button"
+                  className="add-workload"
+                  disabled={fields.length >= 20}
+                  onClick={() => append(emptyWorkload(crypto.randomUUID()))}
+                >
+                  <Plus size={17} /> Add workload{" "}
+                  <span>{fields.length}/20</span>
+                </button>
+              </fieldset>
+            </form>
+          </div>
           <p className="fine storage" role="status">
             <ShieldCheck size={15} />
             {storageMessage}
