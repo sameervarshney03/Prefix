@@ -425,6 +425,37 @@ describe("intake service orchestration and failure safety", () => {
     );
     expect(firstCallUrl).not.toContain("test-server-secret-key");
   });
+
+  it("captures sanitized HTTP 400 provider diagnostic without leaking API key or exposing raw error to client", async () => {
+    const fetchSpy = vi.fn(async () => {
+      return new Response(
+        JSON.stringify({
+          error: {
+            code: 400,
+            status: "INVALID_ARGUMENT",
+            message: "Schema rejected with key test-server-secret-key",
+          },
+        }),
+        { status: 400, headers: { "Content-Type": "application/json" } },
+      );
+    });
+    const gemini = createGeminiExtractionProvider({
+      apiKey: "test-server-secret-key",
+      model: "gemini-3.5-flash-lite",
+      fetchImpl: fetchSpy as unknown as typeof fetch,
+    });
+
+    await expect(
+      gemini.extract("Support chatbot 40k/mo"),
+    ).rejects.toMatchObject({
+      kind: "unavailable",
+      diagnostic: {
+        httpStatus: 400,
+        providerStatus: "INVALID_ARGUMENT",
+        reason: "Schema rejected with key [REDACTED]",
+      },
+    });
+  });
 });
 
 describe("POST /api/intake route handler", () => {

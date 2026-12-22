@@ -78,6 +78,20 @@ const MOCK_EXTRACTION_RESPONSE = {
 };
 
 test("manual mode works when AI intake is disabled", async ({ page }) => {
+  await page.route("**/api/intake", async (route) => {
+    await route.fulfill({
+      status: 503,
+      contentType: "application/json",
+      body: JSON.stringify({
+        ok: false,
+        error: {
+          code: "AI_DISABLED",
+          message:
+            "AI extraction is currently disabled. You can enter your workload manually.",
+        },
+      }),
+    });
+  });
   await page.goto("/");
   await page.getByRole("tab", { name: "Describe your workload" }).click();
   await page.getByRole("button", { name: "Support bot + ticket job" }).click();
@@ -138,9 +152,11 @@ test("mocked extraction enters editable review, flags inferred/missing fields, a
       .getByRole("alert"),
   ).toContainText("Complete the highlighted required fields");
 
-  // User corrects missing model selection for workload 1
+  // User edits both workloads: picks specific model for workload 1 and updates workload 2 volume
   const firstCard = page.locator(".review-card").first();
   await firstCard.getByLabel(/Model/).selectOption("gpt-6.2-sol");
+  const secondCard = page.locator(".review-card").nth(1);
+  await secondCard.getByLabel(/Requests \/ month/).fill("250000");
 
   // Confirm loads both reviewed workloads into calculator
   await page
@@ -148,11 +164,18 @@ test("mocked extraction enters editable review, flags inferred/missing fields, a
     .click();
   await expect(page.getByText("2 workloads")).toBeVisible();
   await expect(page.getByLabel("Cost summary")).not.toContainText("$0.00");
+
+  // Pass both reviewed workloads into the deterministic savings optimizer
+  await page.getByRole("button", { name: /Analyze savings/ }).click();
+  await expect(page.getByText("ANALYSIS COMPLETE · 2 WORKLOADS")).toBeVisible();
+  await expect(page.locator(".recommendation")).toHaveCount(2);
+
   // Raw natural-language input is never stored in localStorage
   const stored = await page.evaluate(() =>
     localStorage.getItem("prefix.workloads.v1"),
   );
   expect(stored).not.toContain("We run a support chatbot");
+  expect(stored).toContain("250000");
 });
 
 test("extraction failure preserves existing manual workloads", async ({

@@ -294,6 +294,20 @@ describe("intake extraction schema and normalization", () => {
     const zodKeys = Object.keys(validWorkloadItem()).sort();
     expect(schemaItemProps).toEqual(zodKeys);
 
+    // Ensure Gemini constrained-decoding state-explosion keywords stay omitted from
+    // the provider schema while strict bounds remain enforced by Zod server-side.
+    const serializedSchema = JSON.stringify(EXTRACTION_RESPONSE_JSON_SCHEMA);
+    for (const keyword of [
+      '"maxLength"',
+      '"minLength"',
+      '"minItems"',
+      '"maxItems"',
+      '"minimum"',
+      '"maximum"',
+    ]) {
+      expect(serializedSchema).not.toContain(keyword);
+    }
+
     const prompt = buildIntakeSystemPrompt();
     for (const model of models) {
       expect(prompt).toContain(model.id);
@@ -304,5 +318,60 @@ describe("intake extraction schema and normalization", () => {
     );
     expect(wrapped).toContain("[escaped-closing-tag]");
     expect(wrapped.match(/<\/user_workload_description>/g)).toHaveLength(1);
+  });
+
+  it("deduplicates redundant unsupported/ambiguous model warnings while keeping distinct warnings", () => {
+    const result = normalizeExtractionResponse(
+      validEnvelope([
+        validWorkloadItem({
+          provider: "OpenAI",
+          modelId: "gpt-4o",
+          modelMention: "GPT-4o",
+          modelStatus: "unsupported",
+          warnings: [
+            "Model gpt-4o is not in Prefix's supported catalog",
+            "Conflicting request counts were mentioned in the description",
+          ],
+        }),
+      ]),
+    );
+    const w = result.workloads[0];
+    expect(w.modelId).toBe("");
+    expect(w.modelStatus).toBe("unsupported");
+    // Only ONE model-catalog warning remains, plus the distinct conflicting-count warning.
+    expect(w.warnings).toHaveLength(2);
+    expect(w.warnings[0]).toContain('Model "GPT-4o" is not in Prefix');
+    expect(w.warnings[1]).toContain("Conflicting request counts");
+  });
+
+  it("reconciles inconsistent Explicit badges to Inferred when assumptions mark fields assumed/estimated", () => {
+    const result = normalizeExtractionResponse(
+      validEnvelope([
+        validWorkloadItem({
+          providerProvenance: "explicit",
+          inputTokensProvenance: "explicit",
+          outputTokensProvenance: "explicit",
+          batchPercent: 100,
+          batchPercentProvenance: "explicit",
+          qualityProvenance: "explicit",
+          prefixPercentProvenance: "explicit",
+          taskProvenance: "explicit",
+          assumptions: [
+            "Assumed 100 percent batch processing based on nightly job description",
+            "Estimated typical input and output tokens for chat",
+            "Inferred OpenAI provider from GPT models mention",
+          ],
+        }),
+      ]),
+    );
+    const prov = result.workloads[0].provenance;
+    expect(prov.batchPercent).toBe("inferred");
+    expect(prov.inputTokens).toBe("inferred");
+    expect(prov.outputTokens).toBe("inferred");
+    expect(prov.provider).toBe("inferred");
+    // Unmentioned fields stay explicit/normalized
+    expect(prov.task).toBe("explicit");
+    expect(prov.prefixPercent).toBe("explicit");
+    expect(prov.requests).toBe("normalized");
   });
 });
