@@ -13,6 +13,8 @@ export const qualities = [
   "Good enough is fine",
   "Cheapest that works",
 ] as const;
+export type Task = (typeof tasks)[number];
+export type Quality = (typeof qualities)[number];
 const percentage = z.number().finite().min(0).max(100);
 export const workloadSchema = z
   .object({
