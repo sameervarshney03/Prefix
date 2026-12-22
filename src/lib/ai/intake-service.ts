@@ -49,6 +49,19 @@ export interface IntakeServiceDeps {
   makeId?: (index: number) => string;
 }
 
+/**
+ * Safe development-only structured logger.
+ * Never runs in production and never emits API keys, Redis tokens, or user descriptions.
+ */
+function logDevDiagnostic(
+  nodeEnv: string,
+  stage: string,
+  details: Record<string, unknown>,
+) {
+  if (nodeEnv === "production") return;
+  console.error("[prefix:intake]", JSON.stringify({ stage, ...details }));
+}
+
 function fail(
   status: number,
   code: IntakeErrorCode,
@@ -144,12 +157,18 @@ export async function processIntakeRequest(
     }
   } catch (error) {
     if (error instanceof RedisUnavailableError) {
+      logDevDiagnostic(config.nodeEnv, "redis_rate_limit_error", {
+        reason: error.message,
+      });
       return fail(
         503,
         "PROTECTION_UNAVAILABLE",
         "AI extraction is temporarily unavailable. You can still enter your workload manually.",
       );
     }
+    logDevDiagnostic(config.nodeEnv, "rate_limit_unexpected_error", {
+      errorName: error instanceof Error ? error.name : "unknown",
+    });
     return fail(
       500,
       "INTERNAL_ERROR",
@@ -177,12 +196,18 @@ export async function processIntakeRequest(
     }
   } catch (error) {
     if (error instanceof RedisUnavailableError) {
+      logDevDiagnostic(config.nodeEnv, "redis_budget_error", {
+        reason: error.message,
+      });
       return fail(
         503,
         "PROTECTION_UNAVAILABLE",
         "AI extraction is temporarily unavailable. You can still enter your workload manually.",
       );
     }
+    logDevDiagnostic(config.nodeEnv, "budget_unexpected_error", {
+      errorName: error instanceof Error ? error.name : "unknown",
+    });
     return fail(
       500,
       "INTERNAL_ERROR",
@@ -204,6 +229,10 @@ export async function processIntakeRequest(
   } catch (error) {
     if (error instanceof ExtractionProviderError) {
       if (error.kind === "timeout") {
+        logDevDiagnostic(config.nodeEnv, "provider_timeout", {
+          model: config.geminiModel,
+          ...error.diagnostic,
+        });
         return fail(
           504,
           "PROVIDER_TIMEOUT",
@@ -211,6 +240,10 @@ export async function processIntakeRequest(
         );
       }
       if (error.kind === "auth") {
+        logDevDiagnostic(config.nodeEnv, "provider_auth_error", {
+          model: config.geminiModel,
+          ...error.diagnostic,
+        });
         return fail(
           503,
           "PROVIDER_AUTH_ERROR",
@@ -221,18 +254,29 @@ export async function processIntakeRequest(
         error.kind === "invalid_response" ||
         error.kind === "response_too_large"
       ) {
+        logDevDiagnostic(config.nodeEnv, `provider_${error.kind}`, {
+          model: config.geminiModel,
+          ...error.diagnostic,
+        });
         return fail(
           502,
           "INVALID_PROVIDER_RESPONSE",
           "The AI service returned an unreadable response. Your existing workloads are unchanged. Try rephrasing or enter manually.",
         );
       }
+      logDevDiagnostic(config.nodeEnv, "provider_unavailable", {
+        model: config.geminiModel,
+        ...error.diagnostic,
+      });
       return fail(
         502,
         "PROVIDER_UNAVAILABLE",
         "The AI service is temporarily unavailable. You can still enter your workload manually.",
       );
     }
+    logDevDiagnostic(config.nodeEnv, "provider_unexpected_error", {
+      errorName: error instanceof Error ? error.name : "unknown",
+    });
     return fail(
       500,
       "INTERNAL_ERROR",
@@ -245,6 +289,11 @@ export async function processIntakeRequest(
   try {
     parsedJson = JSON.parse(providerResult.rawJsonText);
   } catch {
+    logDevDiagnostic(config.nodeEnv, "output_invalid_json", {
+      model: providerResult.model,
+      finishReason: providerResult.finishReason,
+      outputLength: providerResult.rawJsonText.length,
+    });
     return fail(
       502,
       "INVALID_PROVIDER_RESPONSE",
@@ -258,6 +307,9 @@ export async function processIntakeRequest(
     Array.isArray((parsedJson as { workloads?: unknown }).workloads) &&
     (parsedJson as { workloads: unknown[] }).workloads.length === 0
   ) {
+    logDevDiagnostic(config.nodeEnv, "empty_extraction", {
+      model: providerResult.model,
+    });
     return fail(
       422,
       "EMPTY_EXTRACTION",
@@ -286,12 +338,22 @@ export async function processIntakeRequest(
     };
   } catch (error) {
     if (error instanceof ZodError) {
+      logDevDiagnostic(config.nodeEnv, "schema_validation_failed", {
+        model: providerResult.model,
+        issues: error.issues.slice(0, 8).map((issue) => ({
+          path: issue.path.join("."),
+          code: issue.code,
+        })),
+      });
       return fail(
         502,
         "VALIDATION_FAILED",
         "The extracted workload did not match the required format. Please try again or enter manually.",
       );
     }
+    logDevDiagnostic(config.nodeEnv, "normalization_unexpected_error", {
+      errorName: error instanceof Error ? error.name : "unknown",
+    });
     return fail(
       500,
       "INTERNAL_ERROR",

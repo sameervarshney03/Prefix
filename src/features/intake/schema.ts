@@ -94,8 +94,13 @@ export const intakeRequestSchema = z.strictObject({
 });
 
 /**
- * Explicit JSON Schema sent to Gemini `responseJsonSchema`.
- * Mirrors `rawExtractionResponseSchema` field-for-field with `additionalProperties: false`.
+ * Compact JSON Schema sent to Gemini `responseJsonSchema`.
+ * Mirrors `rawExtractionResponseSchema` key-for-key with `additionalProperties: false`.
+ *
+ * Length, array-size, and numeric range bounds (`maxLength`, `minItems`/`maxItems`,
+ * `minimum`/`maximum`) are intentionally omitted here because Gemini's constrained-decoding
+ * grammar rejects deeply bounded schemas with HTTP 400 ("too many states for serving").
+ * ALL strict bounds remain authoritatively enforced server-side by `rawExtractionResponseSchema`.
  */
 export const EXTRACTION_RESPONSE_JSON_SCHEMA = {
   type: "object",
@@ -104,8 +109,6 @@ export const EXTRACTION_RESPONSE_JSON_SCHEMA = {
   properties: {
     workloads: {
       type: "array",
-      minItems: 1,
-      maxItems: MAX_WORKLOADS,
       items: {
         type: "object",
         additionalProperties: false,
@@ -139,43 +142,31 @@ export const EXTRACTION_RESPONSE_JSON_SCHEMA = {
           "warnings",
         ],
         properties: {
-          name: { type: ["string", "null"], maxLength: 80 },
+          name: { type: ["string", "null"] },
           nameProvenance: { type: "string", enum: [...llmProvenanceValues] },
-          providerMention: { type: ["string", "null"], maxLength: 80 },
-          provider: { type: ["string", "null"], maxLength: 80 },
+          providerMention: { type: ["string", "null"] },
+          provider: { type: ["string", "null"] },
           providerProvenance: {
             type: "string",
             enum: [...llmProvenanceValues],
           },
-          modelMention: { type: ["string", "null"], maxLength: 120 },
-          modelId: { type: ["string", "null"], maxLength: 120 },
+          modelMention: { type: ["string", "null"] },
+          modelId: { type: ["string", "null"] },
           modelStatus: { type: "string", enum: [...modelMatchStatuses] },
           modelProvenance: { type: "string", enum: [...llmProvenanceValues] },
-          requestsRaw: { type: ["string", "null"], maxLength: 60 },
-          requestsValue: {
-            type: ["number", "null"],
-            minimum: 0,
-            maximum: MAX_REQUESTS_PER_MONTH,
-          },
+          requestsRaw: { type: ["string", "null"] },
+          requestsValue: { type: ["number", "null"] },
           requestsUnit: { type: "string", enum: [...volumeUnits] },
           requestsProvenance: {
             type: "string",
             enum: [...llmProvenanceValues],
           },
-          inputTokens: {
-            type: ["number", "null"],
-            minimum: 0,
-            maximum: MAX_INPUT_TOKENS,
-          },
+          inputTokens: { type: ["number", "null"] },
           inputTokensProvenance: {
             type: "string",
             enum: [...llmProvenanceValues],
           },
-          outputTokens: {
-            type: ["number", "null"],
-            minimum: 0,
-            maximum: MAX_OUTPUT_TOKENS,
-          },
+          outputTokens: { type: ["number", "null"] },
           outputTokensProvenance: {
             type: "string",
             enum: [...llmProvenanceValues],
@@ -184,46 +175,34 @@ export const EXTRACTION_RESPONSE_JSON_SCHEMA = {
           taskProvenance: { type: "string", enum: [...llmProvenanceValues] },
           quality: { type: ["string", "null"], enum: [...qualities, null] },
           qualityProvenance: { type: "string", enum: [...llmProvenanceValues] },
-          prefixPercent: {
-            type: ["number", "null"],
-            minimum: 0,
-            maximum: 100,
-          },
+          prefixPercent: { type: ["number", "null"] },
           prefixPercentProvenance: {
             type: "string",
             enum: [...llmProvenanceValues],
           },
-          batchPercent: {
-            type: ["number", "null"],
-            minimum: 0,
-            maximum: 100,
-          },
+          batchPercent: { type: ["number", "null"] },
           batchPercentProvenance: {
             type: "string",
             enum: [...llmProvenanceValues],
           },
           assumptions: {
             type: "array",
-            maxItems: 8,
-            items: { type: "string", maxLength: 240 },
+            items: { type: "string" },
           },
           warnings: {
             type: "array",
-            maxItems: 8,
-            items: { type: "string", maxLength: 240 },
+            items: { type: "string" },
           },
         },
       },
     },
     overallAssumptions: {
       type: "array",
-      maxItems: 10,
-      items: { type: "string", maxLength: 240 },
+      items: { type: "string" },
     },
     overallWarnings: {
       type: "array",
-      maxItems: 10,
-      items: { type: "string", maxLength: 240 },
+      items: { type: "string" },
     },
   },
 } as const;
@@ -442,6 +421,98 @@ function normalizeProvenance(
   return rawProv === "missing" ? "inferred" : rawProv;
 }
 
+const ASSUMPTION_CUE_PATTERN =
+  /\b(assum(?:ed|es|ing)?|infer(?:red|s|ring)?|estimat(?:ed|es|ing)?|default(?:ed|s|ing)?|approximat(?:ed|e|ely)?|typical(?:ly)?|rough(?:ly)?)\b/i;
+
+const PROVENANCE_FIELD_PATTERNS: ReadonlyArray<
+  [keyof DraftFieldProvenance, RegExp]
+> = [
+  ["name", /\b(workload\s+)?name\b|\blabel\b|\btitle\b/i],
+  ["provider", /\bprovider\b/i],
+  ["modelId", /\bmodel(\s+id|\s+version|\s+selection)?\b/i],
+  ["requests", /\b(requests?|volume|traffic|monthly\s+count)\b/i],
+  ["inputTokens", /\b(input\s+tokens?|prompt\s+tokens?|tokens?)\b/i],
+  [
+    "outputTokens",
+    /\b(output\s+tokens?|response\s+tokens?|completion\s+tokens?|tokens?)\b/i,
+  ],
+  ["task", /\btask(\s+type|\s+category)?\b/i],
+  ["quality", /\bquality(\s+tier|\s+requirement)?\b/i],
+  [
+    "prefixPercent",
+    /\b(prefix|repeated\s+prefix|system\s+prompt\s+share|cacheable)\b/i,
+  ],
+  ["batchPercent", /\b(batch|batch-eligible|nightly|async|delay-tolerant)\b/i],
+];
+
+/**
+ * Prevents contradictory UI badges (e.g. an assumption saying "Assumed 100% batch"
+ * next to an "Explicit" badge). Only promotes `explicit` -> `inferred`; never overrides
+ * `missing` or `normalized`.
+ */
+function reconcileProvenanceWithAssumptions(
+  provenance: DraftFieldProvenance,
+  assumptions: string[],
+): DraftFieldProvenance {
+  const next = { ...provenance };
+  for (const note of assumptions) {
+    if (!ASSUMPTION_CUE_PATTERN.test(note)) continue;
+    for (const [field, pattern] of PROVENANCE_FIELD_PATTERNS) {
+      if (next[field] === "explicit" && pattern.test(note)) {
+        next[field] = "inferred";
+      }
+    }
+  }
+  return next;
+}
+
+const REDUNDANT_MODEL_WARNING_PATTERN =
+  /\b(model|modelid|catalog|catalogue|unsupported|not\s+supported|not\s+in\s+(?:the\s+)?(?:prefix|verified|supported)|not\s+specified|unspecified|ambiguous|unknown\s+model|version\s+was\s+not\s+specified)\b/i;
+
+/**
+ * Removes redundant LLM-generated model/provider warnings when the server emits
+ * an authoritative canonical warning for the same unresolved state, and deduplicates
+ * remaining warnings case-insensitively.
+ */
+function deduplicateWarnings(
+  llmWarnings: string[],
+  canonicalWarnings: string[],
+  modelStatus: ModelMatchStatus,
+): string[] {
+  const shouldDropRedundantModelWarnings =
+    modelStatus === "unsupported" ||
+    modelStatus === "ambiguous" ||
+    modelStatus === "missing";
+
+  const combined: string[] = [];
+  const seen = new Set<string>();
+
+  const pushUnique = (msg: string) => {
+    const cleaned = msg.trim();
+    if (!cleaned) return;
+    const key = cleaned.toLowerCase().replace(/\s+/g, " ");
+    if (seen.has(key)) return;
+    seen.add(key);
+    combined.push(cleaned);
+  };
+
+  for (const warning of canonicalWarnings) {
+    pushUnique(warning);
+  }
+  for (const warning of llmWarnings) {
+    if (
+      shouldDropRedundantModelWarnings &&
+      REDUNDANT_MODEL_WARNING_PATTERN.test(warning) &&
+      canonicalWarnings.length > 0
+    ) {
+      continue;
+    }
+    pushUnique(warning);
+  }
+
+  return combined;
+}
+
 export function normalizeExtractionResponse(
   rawInput: unknown,
   makeId: (index: number) => string = (index) => `draft-${index + 1}`,
@@ -455,7 +526,8 @@ export function normalizeExtractionResponse(
   const workloads: ReviewWorkloadDraft[] = parsed.workloads.map(
     (item, index) => {
       const assumptions = [...item.assumptions];
-      const warnings = [...item.warnings];
+      const canonicalWarnings: string[] = [];
+      const llmWarnings = [...item.warnings];
 
       const volume = normalizeMonthlyRequests(
         item.requestsValue,
@@ -464,10 +536,10 @@ export function normalizeExtractionResponse(
         item.requestsProvenance,
       );
       if (volume.assumption) assumptions.push(volume.assumption);
-      if (volume.warning) warnings.push(volume.warning);
+      if (volume.warning) canonicalWarnings.push(volume.warning);
 
       const resolvedModel = resolveCatalogProviderAndModel(item);
-      if (resolvedModel.warning) warnings.push(resolvedModel.warning);
+      if (resolvedModel.warning) canonicalWarnings.push(resolvedModel.warning);
 
       let inputTokens = item.inputTokens;
       let inputTokensProvenance = normalizeProvenance(
@@ -477,7 +549,7 @@ export function normalizeExtractionResponse(
       if (inputTokens !== null && inputTokens < 1) {
         inputTokens = null;
         inputTokensProvenance = "missing";
-        warnings.push("Input tokens must be at least 1 per request.");
+        canonicalWarnings.push("Input tokens must be at least 1 per request.");
       }
 
       const outputTokens = item.outputTokens;
@@ -497,12 +569,12 @@ export function normalizeExtractionResponse(
             catalogModel.outputLimit !== null &&
             outputTokens > catalogModel.outputLimit
           ) {
-            warnings.push(
+            canonicalWarnings.push(
               `Estimated output tokens (${outputTokens.toLocaleString("en-US")}) exceed ${catalogModel.name}'s output limit (${catalogModel.outputLimit.toLocaleString("en-US")}).`,
             );
           }
           if (inputTokens + outputTokens > catalogModel.contextLimit) {
-            warnings.push(
+            canonicalWarnings.push(
               `Combined input + output tokens exceed ${catalogModel.name}'s context limit (${catalogModel.contextLimit.toLocaleString("en-US")}).`,
             );
           }
@@ -515,7 +587,7 @@ export function normalizeExtractionResponse(
       const prefixPercent = item.prefixPercent;
       const batchPercent = item.batchPercent;
 
-      const provenance: DraftFieldProvenance = {
+      const baseProvenance: DraftFieldProvenance = {
         name: normalizeProvenance(name, item.nameProvenance),
         provider: resolvedModel.providerProvenance,
         modelId: resolvedModel.modelProvenance,
@@ -534,6 +606,17 @@ export function normalizeExtractionResponse(
         ),
       };
 
+      const provenance = reconcileProvenanceWithAssumptions(
+        baseProvenance,
+        item.assumptions,
+      );
+
+      const warnings = deduplicateWarnings(
+        llmWarnings,
+        canonicalWarnings,
+        resolvedModel.modelStatus,
+      );
+
       return {
         id: makeId(index),
         name,
@@ -550,7 +633,7 @@ export function normalizeExtractionResponse(
         batchPercent,
         provenance,
         assumptions: Array.from(new Set(assumptions)),
-        warnings: Array.from(new Set(warnings)),
+        warnings,
       };
     },
   );

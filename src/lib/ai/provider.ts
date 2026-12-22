@@ -12,14 +12,54 @@ export type ProviderErrorKind =
   | "invalid_response"
   | "response_too_large";
 
+export interface ProviderErrorDiagnostic {
+  httpStatus?: number;
+  providerStatus?: string;
+  reason?: string;
+}
+
 export class ExtractionProviderError extends Error {
   readonly kind: ProviderErrorKind;
+  readonly diagnostic?: ProviderErrorDiagnostic;
 
-  constructor(kind: ProviderErrorKind, message: string) {
+  constructor(
+    kind: ProviderErrorKind,
+    message: string,
+    diagnostic?: ProviderErrorDiagnostic,
+  ) {
     super(message);
     this.name = "ExtractionProviderError";
     this.kind = kind;
+    this.diagnostic = diagnostic;
   }
+}
+
+function scrubSecret(text: string, secret: string): string {
+  const cleaned =
+    secret && secret.length > 4 ? text.replaceAll(secret, "[REDACTED]") : text;
+  return cleaned.slice(0, 300);
+}
+
+async function readSanitizedErrorDiagnostic(
+  response: Response,
+  secret: string,
+): Promise<ProviderErrorDiagnostic> {
+  const diagnostic: ProviderErrorDiagnostic = { httpStatus: response.status };
+  try {
+    const raw = await readBoundedText(response, 4_096);
+    const parsed = JSON.parse(raw) as {
+      error?: { status?: unknown; message?: unknown };
+    };
+    if (typeof parsed?.error?.status === "string") {
+      diagnostic.providerStatus = scrubSecret(parsed.error.status, secret);
+    }
+    if (typeof parsed?.error?.message === "string") {
+      diagnostic.reason = scrubSecret(parsed.error.message, secret);
+    }
+  } catch {
+    // Ignore unreadable error bodies; HTTP status is still captured.
+  }
+  return diagnostic;
 }
 
 export interface ProviderExtractionResult {
@@ -169,25 +209,42 @@ export function createGeminiExtractionProvider(options: {
           throw new ExtractionProviderError(
             "timeout",
             "AI extraction timed out.",
+            { reason: error.name },
           );
         }
         throw new ExtractionProviderError(
           "unavailable",
           "AI provider is temporarily unavailable.",
+          {
+            reason:
+              error instanceof Error
+                ? scrubSecret(`${error.name}: ${error.message}`, options.apiKey)
+                : "network_error",
+          },
         );
       }
 
       if (response.status === 401 || response.status === 403) {
+        const diagnostic = await readSanitizedErrorDiagnostic(
+          response,
+          options.apiKey,
+        );
         throw new ExtractionProviderError(
           "auth",
           "AI provider authentication failed.",
+          diagnostic,
         );
       }
 
       if (!response.ok) {
+        const diagnostic = await readSanitizedErrorDiagnostic(
+          response,
+          options.apiKey,
+        );
         throw new ExtractionProviderError(
           "unavailable",
           `AI provider returned HTTP ${response.status}.`,
+          diagnostic,
         );
       }
 
