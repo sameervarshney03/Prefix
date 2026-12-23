@@ -1,9 +1,18 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import Link from "next/link";
-import { ArrowRight, Check, Copy, Share2, ShieldCheck } from "lucide-react";
+import {
+  ArrowRight,
+  Check,
+  Copy,
+  Download,
+  Loader2,
+  Share2,
+  ShieldCheck,
+} from "lucide-react";
 import { money } from "@/lib/formatting/money";
+import { downloadReportPng } from "@/lib/reports/download-image";
 import type { PublicReportView as PublicReportData } from "@/features/reports/types";
 
 const STEP_LABELS = {
@@ -23,7 +32,12 @@ export function PublicReportView({
   shareUrl: string;
 }) {
   const [copied, setCopied] = useState(false);
+  const [downloading, setDownloading] = useState(false);
   const [shareNote, setShareNote] = useState<string | null>(null);
+  const [shareError, setShareError] = useState<string | null>(null);
+  const downloadInFlightRef = useRef(false);
+
+  const imageEndpoint = `/report/${encodeURIComponent(report.publicId)}/opengraph-image`;
 
   const formattedDate = new Intl.DateTimeFormat("en-US", {
     year: "numeric",
@@ -43,15 +57,37 @@ export function PublicReportView({
   });
 
   const handleCopy = async () => {
+    setShareError(null);
     try {
       await navigator.clipboard.writeText(shareUrl);
       setCopied(true);
       setShareNote("Link copied.");
       setTimeout(() => setCopied(false), 2500);
     } catch {
-      setShareNote(
+      setShareNote(null);
+      setShareError(
         "Could not copy automatically. Copy the URL from your browser bar.",
       );
+    }
+  };
+
+  const handleDownloadImage = async () => {
+    if (downloadInFlightRef.current || downloading) return;
+    downloadInFlightRef.current = true;
+    setDownloading(true);
+    setShareError(null);
+    setShareNote("Preparing savings image…");
+    try {
+      const result = await downloadReportPng(imageEndpoint);
+      if (!result.ok) {
+        setShareNote(null);
+        setShareError(result.message);
+        return;
+      }
+      setShareNote("Savings image downloaded.");
+    } finally {
+      downloadInFlightRef.current = false;
+      setDownloading(false);
     }
   };
 
@@ -100,6 +136,19 @@ export function PublicReportView({
             >
               <Share2 size={15} /> Share
             </button>
+            <button
+              type="button"
+              className="button secondary nav-cta"
+              disabled={downloading}
+              onClick={handleDownloadImage}
+            >
+              {downloading ? (
+                <Loader2 size={15} className="spin" aria-hidden="true" />
+              ) : (
+                <Download size={15} aria-hidden="true" />
+              )}
+              {downloading ? "Downloading…" : "Download image"}
+            </button>
           </div>
         </div>
       </header>
@@ -124,7 +173,16 @@ export function PublicReportView({
           </Link>
         </div>
 
-        {shareNote && (
+        {shareError && (
+          <p
+            className="intake-alert intake-alert-error public-share-note"
+            role="alert"
+          >
+            {shareError}
+          </p>
+        )}
+
+        {shareNote && !shareError && (
           <p
             className="intake-alert intake-alert-status public-share-note"
             role="status"
