@@ -1,26 +1,29 @@
 # Prefix
 
-Prefix helps developers, engineering leads, and founders understand where their LLM API budget goes and compare cheaper, technically eligible setups before changing production traffic. It combines a verified 18-model pricing catalog, deterministic optimization math, and optional plain-English workload extraction. Meterline is a fictional company for the Credex Round 1 assignment.
+Prefix helps developers, engineering leads, and founders understand where their LLM API budget goes and compare cheaper, technically eligible setups before changing production traffic. It combines a verified 18-model pricing catalog, deterministic optimization math, optional plain-English workload extraction, and saveable shareable reports. Meterline is a fictional company for the Credex Round 1 assignment.
 
 ## What problem it solves
 
 LLM bills are hard to audit across providers because token rates, long-context thresholds, prompt caching, and batch discounts behave differently on every model. Spreadsheets quickly get stale or double-count overlapping optimizations. Prefix calculates one reproducible baseline and compares complete strategy costs so you can see where savings actually come from.
 
-## What works today (through Day 4)
+## What works today (through Day 5)
 
 - Manual multi-line workload builder (up to 20 workloads) with React Hook Form, Zod validation, and `localStorage` draft recovery.
 - Optional plain-English workload intake (`POST /api/intake`) powered by Google Gemini `gemini-3.5-flash-lite` with an editable review screen, `Explicit` / `Converted` / `Inferred` / `Missing` badges, and manual fallback.
 - Verified snapshot of 18 models across six providers (OpenAI, Anthropic, Google Gemini, Mistral AI, DeepSeek, Groq) with long-context pricing rules and task-specific quality tiers.
 - Deterministic optimization engine comparing baseline, model replacement, routing, batch, and prompt caching in one ordered savings ledger (preventing double-counting).
 - Interactive results dashboard with savings waterfall, top eligible options, per-workload calculations, and a what-if simulator.
-- Server-side abuse protection: `16 KB` body limit, `3,000`-char input limit, `5` requests / `10` min IP rate limit (HMAC-hashed keys in Upstash Redis), and atomic micro-USD daily spend cap (default `$4.50/day`, hard max `$5.00/day`).
+- Lead capture & immutable report persistence (`POST /api/reports`) backed by Supabase PostgreSQL (`supabase/migrations/202612230001_prefix_reports.sql`) with Row Level Security, transactional RPC writes, idempotency keys, and server-side recalculation.
+- Transactional report emails via Resend REST API with HTML + plain-text content, HTML escaping, `Idempotency-Key`, and graceful fallback when email fails or isn't configured.
+- Public redacted report URLs (`/report/[publicId]`, `GET /api/reports/[publicId]`) with `noindex` headers and dynamic `1200×630` Open Graph / Twitter preview images (`opengraph-image.tsx`).
+- Abuse protection via Upstash Redis Lua scripts: intake rate limit (`5/10m/IP`) + daily micro-USD LLM spend cap (default `$4.50/day`, max `$5.00/day`), plus report rate limit (`5/10m/IP`), recipient email cooldown (`1/10m`), and daily email cap (`100/day`).
 
-Not built yet (Days 5–6): lead/report database storage, transactional email, redacted public report URLs, dynamic Open Graph images, deployment, demo video, and measured Lighthouse scores.
+Not built or verified yet (Day 6 / external credentials): Supabase + Resend project credentials, live Vercel deployment, demo video, measured mobile Lighthouse scores, and automatic future price-drop alert emails.
 
 ## Screenshots and links
 
-- **Live deployment URL:** Not deployed yet (planned for Day 5 on Vercel).
-- **Demo video:** Not recorded yet (planned for Day 6).
+- **Live deployment URL:** Not deployed yet (Vercel setup checklist ready below).
+- **Demo video:** Not recorded yet.
 
 Local production browser captures (not deployment evidence):
 
@@ -50,24 +53,29 @@ npm run build
 npm run start
 ```
 
-### Running without AI credentials
+### Running without external credentials
 
-No `.env.local` file, database, or API key is needed for the manual calculator, pricing catalog, optimization engine, or results dashboard. When `AI_INTAKE_ENABLED` is unset or `false`, `POST /api/intake` returns `503 AI_DISABLED` and manual entry works normally.
+No `.env.local` file, database, email account, or API key is needed for the manual calculator, pricing catalog, optimization engine, or results dashboard. When optional backend services aren't configured, `POST /api/intake` and `POST /api/reports` return honest `503` responses without breaking local calculations or builds.
 
-### Environment variables (for optional live AI intake)
+### Environment variables (server-only)
 
 Copy `.env.example` to `.env.local` (already git-ignored). Never put secrets in `NEXT_PUBLIC_` variables.
 
-| Variable                   | Required for AI | Purpose                                                                                                                       |
-| -------------------------- | --------------- | ----------------------------------------------------------------------------------------------------------------------------- |
-| `AI_INTAKE_ENABLED`        | Yes (`true`)    | Feature flag. Defaults to `false`; fails closed when disabled.                                                                |
-| `GEMINI_API_KEY`           | Yes             | Server-only Google AI Studio API key sent via `x-goog-api-key` header.                                                        |
-| `GEMINI_MODEL`             | Optional        | Must exist in `VERIFIED_INTAKE_MODEL_PRICING` (`src/lib/ai/config.ts`). Default: `gemini-3.5-flash-lite`.                     |
-| `UPSTASH_REDIS_REST_URL`   | Yes             | HTTPS Upstash Redis REST URL for shared rate limits and daily budget reservations.                                            |
-| `UPSTASH_REDIS_REST_TOKEN` | Yes             | Upstash Redis REST bearer token.                                                                                              |
-| `RATE_LIMIT_SECRET`        | Yes (≥16 chars) | Secret for HMAC-SHA256 hashing of client IPs so raw IPs aren't stored in Redis.                                               |
-| `AI_DAILY_BUDGET_USD`      | Optional        | Daily cap in USD (`> 0` and `<= 5.00`). Default: `4.50` (`$0.50` margin below `$5.00`).                                       |
-| `TRUSTED_IP_HEADER`        | Optional        | Explicit proxy IP header outside Vercel (e.g. `cf-connecting-ip`). On Vercel, `x-vercel-forwarded-for` is used automatically. |
+| Variable                   | Service    | Purpose                                                                                                   |
+| -------------------------- | ---------- | --------------------------------------------------------------------------------------------------------- |
+| `AI_INTAKE_ENABLED`        | AI intake  | Feature flag (`true`/`false`). Defaults to `false`; fails closed.                                         |
+| `GEMINI_API_KEY`           | AI intake  | Server-only Google AI Studio API key (`x-goog-api-key` header).                                           |
+| `GEMINI_MODEL`             | AI intake  | Must exist in `VERIFIED_INTAKE_MODEL_PRICING` (`src/lib/ai/config.ts`). Default: `gemini-3.5-flash-lite`. |
+| `UPSTASH_REDIS_REST_URL`   | Security   | HTTPS Upstash Redis REST URL for shared rate limits and LLM spend cap.                                    |
+| `UPSTASH_REDIS_REST_TOKEN` | Security   | Upstash Redis REST bearer token.                                                                          |
+| `RATE_LIMIT_SECRET`        | Security   | Random secret (≥16 chars) for HMAC-SHA256 hashing of client IPs and recipient emails.                     |
+| `AI_DAILY_BUDGET_USD`      | AI intake  | Hard daily LLM cap in USD (`> 0` and `<= 5.00`). Default: `4.50`.                                         |
+| `TRUSTED_IP_HEADER`        | Security   | Explicit proxy IP header outside Vercel (Vercel uses `x-vercel-forwarded-for`).                           |
+| `SUPABASE_URL`             | Reports DB | HTTPS Supabase project URL (`https://<project-ref>.supabase.co`).                                         |
+| `SUPABASE_SECRET_KEY`      | Reports DB | Modern server-only Supabase secret key (`sb_secret_...`). Bypasses RLS — server only.                     |
+| `RESEND_API_KEY`           | Email      | Resend API key for report delivery emails.                                                                |
+| `EMAIL_FROM`               | Email      | Verified sender (note: `onboarding@resend.dev` only delivers to your own Resend account email).           |
+| `APP_URL`                  | Origins    | Trusted canonical origin for report links, canonical tags, and OG images (`https://` in production).      |
 
 Generate `RATE_LIMIT_SECRET` locally:
 
@@ -75,7 +83,11 @@ Generate `RATE_LIMIT_SECRET` locally:
 node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
 ```
 
-The app-level `$5/day` cap only guards requests sent through this app's `POST /api/intake` route. It does not restrict usage of the same Gemini API key outside Prefix, so configure a dedicated key and Google Cloud billing alerts too.
+The app-level `$5/day` cap only guards requests sent through this app's `POST /api/intake` route. It does not restrict usage of the same Gemini API key outside Prefix, so use a dedicated key and configure Google Cloud billing alerts.
+
+### Local database migration (Supabase)
+
+Run `supabase/migrations/202612230001_prefix_reports.sql` in the Supabase SQL Editor (or via `supabase db push` when linked). It creates `public.reports`, `public.leads`, and `public.report_leads` with RLS enabled, revokes all `anon`/`authenticated` permissions, and installs the atomic `create_report_with_lead` and `update_report_email_delivery` RPC functions granted only to `service_role`.
 
 ## Testing
 
@@ -88,19 +100,25 @@ npm run build
 npm run test:e2e
 ```
 
-Install Playwright Chromium first with `npx playwright install chromium`. On Windows with Chrome already installed, you can run `$env:PLAYWRIGHT_CHANNEL = 'chrome'; npm run test:e2e`. All automated tests mock Gemini and Redis so running the suite spends zero API credits. See [TESTS.md](TESTS.md) for the full inventory.
+Install Playwright Chromium first with `npx playwright install chromium`. On Windows with Chrome already installed, run `$env:PLAYWRIGHT_CHANNEL = 'chrome'; npm run test:e2e`. All automated tests mock Gemini, Redis, Supabase, and Resend so running the suite spends zero credits and sends zero emails. See [TESTS.md](TESTS.md) for the full inventory.
 
-## Deployment
+## Deployment checklist (Vercel)
 
-Planned Vercel deployment: import the repo, select Next.js, leave the root directory unchanged, and use the npm lockfile. Manual mode deploys with zero environment variables. To enable live AI intake in production, add the server-only variables above in Vercel project settings and keep `AI_DAILY_BUDGET_USD` at or below `5.00`.
+1. Create a Supabase project and run `supabase/migrations/202612230001_prefix_reports.sql`.
+2. Verify RLS is enabled on `reports`, `leads`, and `report_leads` and no anonymous access is granted.
+3. Configure Resend and verify your sending domain (or use `onboarding@resend.dev` only for testing to your own email).
+4. Import this GitHub repo into Vercel (Next.js preset, root directory unchanged, npm lockfile).
+5. Add all required server-only environment variables in Vercel project settings, setting `APP_URL` to your production `https://...` URL.
+6. Redeploy after saving env vars.
+7. Open the deployed site in incognito, create a test report, verify email delivery (if configured), inspect `/report/<id>` and `/report/<id>/opengraph-image`, and check mobile Lighthouse scores (`>=85` perf, `>=90` a11y/BP).
 
 ## Decisions
 
-1. **Deterministic math instead of LLM calculations.** Only plain-English extraction calls an LLM. Every dollar total, long-context switch, cache break-even, and model ranking runs in pure TypeScript. The downside is that extraction doesn't answer open-ended "what if" questions in chat, but every number is testable, reproducible, and free of hallucinated math.
-2. **Editable review screen before calculation.** Extracted drafts stop at a review panel with provenance badges (`Explicit`, `Converted`, `Inferred`, `Missing`) instead of jumping straight to savings. It adds one extra click, yet it prevents guessed token counts or ambiguous models like `"GPT models"` from silently turning into misleading cost claims.
-3. **Conservative catalog rules over broad guessing.** Unknown cache or batch terms stay `unknown` rather than becoming `$0`, Mistral alternatives stay excluded until output limits are verified, and legacy models like `GPT-4o` are rejected until priced from official sources. That narrows the list of recommendations, but avoids fake savings.
-4. **Compact Gemini JSON Schema with strict Zod checks on the server.** Gemini rejected the heavily bounded JSON Schema with HTTP `400` (`"too many states for serving"`). Dropping `maxLength`, `minItems`/`maxItems`, and `minimum`/`maximum` from the provider schema while keeping all bounds in Zod solved the error and centralized validation in TypeScript. The trade-off is that Gemini can occasionally emit an out-of-range value that our server rejects with a `502` instead of preventing during decoding.
-5. **Fail-closed Redis protections with zero retries.** Using Upstash Redis Lua scripts for both rate limiting and micro-USD budget reservations keeps concurrent serverless instances safe, and skipping retries keeps cost bounded. The downside is that a Redis hiccup or missing config turns AI extraction off entirely, which is acceptable because the manual form stays available.
+1. **Deterministic math instead of LLM calculations.** Only plain-English extraction calls an LLM. Every dollar total, long-context switch, cache break-even, and model ranking runs in pure TypeScript — and `POST /api/reports` recalculates everything server-side rather than trusting client totals. The downside is that extraction doesn't answer open-ended "what if" questions in chat, but every number is testable and reproducible.
+2. **Editable review screen before calculation.** Extracted drafts stop at a review panel with provenance badges instead of jumping straight to savings. It adds one extra click, yet it prevents guessed token counts or ambiguous models like `"GPT models"` from turning into misleading cost claims.
+3. **Conservative catalog rules over broad guessing.** Unknown cache or batch terms stay `unknown` rather than becoming `$0`, Mistral alternatives stay excluded until output limits are verified, and legacy models like `GPT-4o` are rejected until priced from official sources. That narrows recommendations, but avoids fake savings.
+4. **Compact Gemini JSON Schema with strict Zod checks on the server.** Gemini rejected the heavily bounded JSON Schema with HTTP `400` (`"too many states for serving"`). Dropping `maxLength`, `minItems`/`maxItems`, and `minimum`/`maximum` from the provider schema while keeping all bounds in Zod solved the error and kept validation in one place. The trade-off is that out-of-range values trigger a `502` on the server instead of failing during decoding.
+5. **Direct REST adapters + strict public allowlists.** Calling Supabase PostgREST, Resend, Upstash Redis, and Gemini directly with `fetch` avoids heavy SDK dependencies and hidden retries. Public reports use an explicit field allowlist that strips emails, companies, roles, and free-text workload names. The trade-off is more explicit error handling code to maintain, which stays small and easy to audit.
 
 ## Documentation
 

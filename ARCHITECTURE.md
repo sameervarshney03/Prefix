@@ -90,9 +90,34 @@ Model replacement and routing are mutually exclusive candidates. Batch applies o
 - No database, email delivery, shareable URLs, analytics, or live deployment exist yet.
 - Optimizer time complexity is `O(W × M log M)` where `W <= 20` and `M = 18` — instantaneous in the browser today.
 
-## Planned architecture (Days 5–6 and 10,000 reports/day)
+## Day 5 persistence, email, and public report flow
+
+```mermaid
+flowchart LR
+  Dashboard[ResultsDashboard] -->|"Full results visible first"| Panel[SaveReportPanel]
+  Panel -->|"POST /api/reports (<=32KB)"| Route[Reports Route Handler]
+  Route --> RL[Redis Lua IP limit 5/10m]
+  RL --> Engine[Server optimizeReport recalculation]
+  Engine --> RPC["Supabase RPC: create_report_with_lead"]
+  RPC --> DB[(reports + leads + report_leads + RLS)]
+  RPC --> EmailLimit[Redis recipient cooldown + daily cap]
+  EmailLimit --> Resend[Resend REST + Idempotency-Key]
+  Resend --> Status[Update email_status]
+  Share["GET /report/:publicId"] --> Allowlist[Explicit PublicReportView allowlist]
+  Allowlist --> Page[Read-only report page + noindex]
+  Allowlist --> OG["1200x630 ImageResponse OG"]
+```
+
+- **Database schema (`supabase/migrations/202612230001_prefix_reports.sql`):** Three tables: `public.reports` (immutable sanitized snapshots keyed by random `public_id`), `public.leads` (private email, optional company/role/spend band, explicit intent and consent flags), and `public.report_leads` (join table holding `idempotency_key` and email delivery state). RLS is enabled on all three with all permissions revoked from `public`, `anon`, and `authenticated`.
+- **Transactional writes:** `public.create_report_with_lead(...)` uses `pg_advisory_xact_lock(hashtextextended(p_idempotency_key, 0))` so concurrent retries cannot create duplicate reports or leads.
+- **Server-authoritative math:** `createReportRequestSchema` uses `z.strictObject` (rejecting client-supplied savings/totals) and `createAndDeliverReport()` recalculates the entire optimization report with `optimizeReport()`.
+- **Public privacy boundary (`src/features/reports/public.ts`):** `buildPublicReportSnapshot()` and `serializePublicReport()` explicitly allowlist fields and replace user-entered workload names with generic labels (`"Workload 1 · Chat"`). Emails, companies, roles, lead UUIDs, internal report UUIDs, delivery metadata, idempotency keys, and raw descriptions are never persisted in `report_snapshot` or returned by `/api/reports/[publicId]`, `/report/[publicId]`, or `opengraph-image.tsx`.
+- **Email delivery lifecycle (`src/lib/email/resend.ts`):** Sends HTML + plain text via Resend REST (`Idempotency-Key: report-email/<publicId>`, 10s timeout, zero retries). Report links always use configured `APP_URL`, never untrusted `Host` headers. If email fails, times out, hits cooldown, or isn't configured, the persisted report is preserved and returned with an honest `emailStatus`.
+- **Abuse protection:** Reuses `createRateLimiter()` with separate namespaces: `reports` (`5` req / `10` min / hashed IP), `report-email` (`1` email / `10` min / hashed email), and `report-email-daily` (`100` emails / UTC day).
+
+## Planned architecture (10,000 reports/day)
 
 **Not yet implemented:**
 
-- **Day 5–6:** Postgres/Supabase storage for leads and immutable optimization reports, transactional email (e.g., Resend), redacted public report URLs (`/r/[id]`), dynamic OG images, lead-capture rate limiting, and Vercel deployment.
+- **Day 6 verification:** Configure Supabase + Resend credentials, deploy to Vercel, run live end-to-end checks (incognito report sharing, email delivery, social preview crawler, mobile Lighthouse).
 - **At 10,000 reports/day:** Stateless route handlers behind CDN caching for immutable report pages and versioned pricing snapshots; indexed Postgres lookups and idempotent report/email writes; background queue for email retries; shared Upstash Redis sized for peak rate-limit and budget traffic; structured telemetry (real token usage vs. conservative reservations) and alert thresholds; explicit data retention policies. Measure actual traffic before adding queues or read replicas.

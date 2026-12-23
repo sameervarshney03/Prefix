@@ -1,6 +1,6 @@
 # Automated tests and verification
 
-Current permanent suite: **93 Vitest unit tests** across 5 files and **23 Playwright browser tests** across 3 files (**116 automated tests total**). Deleted temporary diagnostic scripts used while debugging the live Gemini HTTP 400 error aren't counted here.
+Current permanent suite: **109 Vitest unit tests** across 7 files and **27 Playwright browser tests** across 4 files (**136 automated tests total**). Deleted temporary diagnostic scripts used while debugging the live Gemini HTTP 400 error aren't counted here.
 
 ## Assignment minimum check
 
@@ -137,7 +137,33 @@ Playwright uses dedicated port `4327` (`reuseExistingServer: false`) so it never
   - `rejects non-JSON content type, empty body, invalid JSON, and oversized body`
   - `fails closed with 503 when AI is disabled by default`
 
-## Browser test inventory (Playwright — 23 tests)
+### `tests/unit/reports.test.ts` (12 tests)
+
+- `report validation and financial integrity`:
+  - `normalizes email and rejects invalid email, missing email, and excessive lengths`
+  - `rejects client-supplied manipulated totals, unknown models, and invalid controls`
+  - `recalculates report server-side matching deterministic engine and reconciles totals`
+- `public report privacy allowlist and immutability`:
+  - `excludes email, company, role, free-text workload names, and internal IDs from public view`
+  - `reads immutable snapshot without recalculating and handles revoked/missing/invalid/unsupported`
+- `email delivery, escaping, idempotency, and abuse protection`:
+  - `escapes HTML and rejects header injection`
+  - `preserves saved report when email fails or credentials are missing`
+  - `suppresses duplicate reports and duplicate emails on idempotent replay`
+  - `rate limits per IP and fails safely on Redis or database outage`
+- `report API route handlers`:
+  - `rejects non-JSON, empty body, and oversized payload on POST /api/reports`
+  - `rejects malformed publicId on GET /api/reports/[publicId]`
+  - `distinguishes missing config, auth, permissions (42501), network, and invalid snapshot errors safely`
+
+### `tests/unit/og-image.test.ts` (4 tests — real `next/og` `ImageResponse`, unmocked)
+
+- `renders a valid 1200x630 PNG for normal savings`
+- `renders a valid 1200x630 PNG for zero savings`
+- `renders a valid 1200x630 PNG for large savings figures`
+- `renders a valid 1200x630 PNG fallback for missing/unavailable reports`
+
+## Browser test inventory (Playwright — 27 tests)
 
 ### `tests/e2e/calculator.spec.ts` (8 tests)
 
@@ -171,13 +197,22 @@ Playwright uses dedicated port `4327` (`reuseExistingServer: false`) so it never
 - `mobile: intake and review stay within viewport` (`360×800`)
 - `iphone: intake and review stay within viewport` (`390×844`)
 
+### `tests/e2e/reports.spec.ts` (4 tests)
+
+- `results are visible before email ask, save form validates, prevents double submit, and shows copy link`
+- `email failure after persistence still returns saved report link`
+- `save report form fits mobile viewport without horizontal overflow` (`360×800`)
+- `malformed public report link returns 404 page safely`
+
 ## Mocked vs. real integration checks
 
-- **Automated unit and E2E suites:** All Gemini and Redis calls are **mocked** (`createMockRedis()`, `makeProvider()`, `page.route("**/api/intake", ...)`).
+- **Automated unit and E2E suites:** All Gemini, Redis, Supabase, and Resend calls are **mocked**. No live emails are sent and no live credits are spent during tests.
+- **Note on Day 3 screenshots:** `tests/e2e/results.spec.ts` now writes test captures to `test-results/phase3-results-{desktop,mobile}.png` instead of overwriting tracked files under `docs/screenshots/`.
 - **Manual live verification (2026-12-23, local `.env.local`):**
   - Upstash Redis `PING` returned HTTP `200` (`PONG`).
   - Live `processIntakeRequest()` with real Upstash Redis + real Gemini `gemini-3.5-flash-lite` returned HTTP `200` in **9.16 seconds** (single observed run, not a benchmark), extracting 2 workloads with `"GPT models"` left unresolved (`missing`).
   - Live browser check confirmed extraction and review worked end-to-end.
+  - After running `supabase/migrations/202612230002_grant_service_role_select.sql`, read-only production-server checks against an existing saved report returned: `GET /api/reports/[publicId]` HTTP `200` (no `email` or `company` keys), `GET /report/[publicId]` HTTP `200` with `og:image` and `twitter:image` meta tags, and `GET /report/[publicId]/opengraph-image` HTTP `200` (`image/png`, `44,828` bytes, valid PNG signature, `1200×630`). Preview saved to `test-results/og-preview.png` and visually inspected.
   - Not yet verified in a deployed production environment or under real concurrent Redis load.
 
 ## Environment notes
