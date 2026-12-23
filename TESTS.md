@@ -1,6 +1,6 @@
 # Automated tests and verification
 
-Current permanent suite: **109 Vitest unit tests** across 7 files and **27 Playwright browser tests** across 4 files (**136 automated tests total**). Deleted temporary diagnostic scripts used while debugging the live Gemini HTTP 400 error aren't counted here.
+Current permanent suite: **115 Vitest unit tests** across 8 files and **27 Playwright browser tests** across 4 files (**142 automated tests total**). Deleted temporary diagnostic scripts used while debugging the live Gemini HTTP 400 error aren't counted here.
 
 ## Assignment minimum check
 
@@ -163,6 +163,15 @@ Playwright uses dedicated port `4327` (`reuseExistingServer: false`) so it never
 - `renders a valid 1200x630 PNG for large savings figures`
 - `renders a valid 1200x630 PNG fallback for missing/unavailable reports`
 
+### `tests/unit/email-providers.test.ts` (6 tests — mocked Nodemailer/Resend)
+
+- `defaults to Resend when EMAIL_PROVIDER is unset and supports explicit smtp`
+- `returns null when SMTP configuration is incomplete and never falls back to Resend`
+- `sends shared HTML + text template, sets idempotency header, and closes transport`
+- `classifies recipient rejection, auth error, connection timeout, and uncertain DATA timeout`
+- `keeps Resend REST adapter working with shared template and Idempotency-Key`
+- `preserves saved report on uncertain SMTP failure and prevents duplicate send on replay`
+
 ## Browser test inventory (Playwright — 27 tests)
 
 ### `tests/e2e/calculator.spec.ts` (8 tests)
@@ -206,7 +215,8 @@ Playwright uses dedicated port `4327` (`reuseExistingServer: false`) so it never
 
 ## Mocked vs. real integration checks
 
-- **Automated unit and E2E suites:** All Gemini, Redis, Supabase, and Resend calls are **mocked**. No live emails are sent and no live credits are spent during tests.
+- **Automated unit and E2E suites:** All Gemini, Redis, Supabase, Resend, and SMTP calls are **mocked**. No live emails are sent and no live credits are spent during tests.
+- **Manual live email checks (2026-12-23, local `.env.local`):** Resend delivered a test email to my own Resend account email (`onboarding@resend.dev`). Nodemailer Gmail SMTP delivered an email to an external recipient, **though it landed in spam**; custom-domain deliverability and production email testing remain pending.
 - **Note on Day 3 screenshots:** `tests/e2e/results.spec.ts` now writes test captures to `test-results/phase3-results-{desktop,mobile}.png` instead of overwriting tracked files under `docs/screenshots/`.
 - **Manual live verification (2026-12-23, local `.env.local`):**
   - Upstash Redis `PING` returned HTTP `200` (`PONG`).

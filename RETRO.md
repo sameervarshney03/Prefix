@@ -1,6 +1,6 @@
 # Retrospective
 
-This draft covers Days 1–4 using real work from the repo. I'll fill in the self-rating after the six-day build.
+This draft covers Days 1–5 using real work from the repo. I'll fill in the self-rating after the six-day build.
 
 ## 1. Hardest bug encountered
 
@@ -9,6 +9,8 @@ The hardest bug was on Day 4 when clicking **Extract workload** returned `502 PR
 When I sent the exact `EXTRACTION_RESPONSE_JSON_SCHEMA`, Gemini returned HTTP `400 INVALID_ARGUMENT` saying the schema produced a constraint with too many states for serving. Combining `maxLength`, `minItems`/`maxItems`, and `minimum`/`maximum` across 27 fields blew past Gemini's grammar-compiler limit. Worse, `provider.ts` mapped every non-401/403 status to `unavailable`, hiding the real `400`. Removing those length, count, and numeric bounds from the provider-facing JSON Schema while keeping all strict bounds in Zod fixed it, and adding dev-only diagnostics stops future HTTP errors from being masked.
 
 _(Earlier on Day 1, a Tailwind class collision hid the workload expand/collapse button because `collapse` matched Tailwind's utility; renaming it to `workload-toggle` fixed that too.)_
+
+_(On Day 5, two more live runtime bugs appeared after builds and mocked tests passed: first, PostgreSQL `42501 permission denied for table reports` because `revoke all ... from public` removed direct `SELECT` access for `service_role` while `SECURITY DEFINER` inserts kept working, fixed with `202612230002_grant_service_role_select.sql`; second, `next/og` `ImageResponse` crashed at runtime with HTTP `500` because the `prefix.` `<div>` had two children without `display: "flex"` and `≋` triggered a failed `400` font fetch, fixed by using the inline SVG logo mark with explicit `display: "flex"` and 4 unmocked `ImageResponse` unit tests.)_
 
 ## 2. A decision I reversed
 

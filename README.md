@@ -14,11 +14,13 @@ LLM bills are hard to audit across providers because token rates, long-context t
 - Deterministic optimization engine comparing baseline, model replacement, routing, batch, and prompt caching in one ordered savings ledger (preventing double-counting).
 - Interactive results dashboard with savings waterfall, top eligible options, per-workload calculations, and a what-if simulator.
 - Lead capture & immutable report persistence (`POST /api/reports`) backed by Supabase PostgreSQL (`supabase/migrations/202612230001_prefix_reports.sql`) with Row Level Security, transactional RPC writes, idempotency keys, and server-side recalculation.
-- Transactional report emails via Resend REST API with HTML + plain-text content, HTML escaping, `Idempotency-Key`, and graceful fallback when email fails or isn't configured.
+- Transactional report emails via a configurable provider interface (`EMAIL_PROVIDER=resend` default, or `EMAIL_PROVIDER=smtp` via Nodemailer) using shared HTML + plain-text templates, HTML escaping, persistent idempotency, and graceful fallback when email fails or isn't configured.
 - Public redacted report URLs (`/report/[publicId]`, `GET /api/reports/[publicId]`) with `noindex` headers and dynamic `1200×630` Open Graph / Twitter preview images (`opengraph-image.tsx`).
 - Abuse protection via Upstash Redis Lua scripts: intake rate limit (`5/10m/IP`) + daily micro-USD LLM spend cap (default `$4.50/day`, max `$5.00/day`), plus report rate limit (`5/10m/IP`), recipient email cooldown (`1/10m`), and daily email cap (`100/day`).
 
-Not built or verified yet (Day 6 / external credentials): Supabase + Resend project credentials, live Vercel deployment, demo video, measured mobile Lighthouse scores, and automatic future price-drop alert emails.
+Not built or verified yet (Day 6 / production): live Vercel deployment, demo video, measured mobile Lighthouse scores, custom-domain email authentication (SPF/DKIM/DMARC), production email testing, and automatic future price-drop alert emails.
+
+**Email & SMTP limitations:** In local testing, Resend delivered to my own account email (`onboarding@resend.dev`) and Nodemailer Gmail SMTP delivered to an external recipient, **though the Gmail SMTP message landed in spam** (free/personal SMTP senders lack custom-domain reputation and DMARC alignment). SMTP also has no native server-side idempotency (duplicate sends are blocked by the database `idempotency_key` and Redis cooldowns), a socket drop after `DATA` leaves delivery status uncertain, and Nodemailer requires the Node.js runtime.
 
 ## Screenshots and links
 
@@ -61,21 +63,27 @@ No `.env.local` file, database, email account, or API key is needed for the manu
 
 Copy `.env.example` to `.env.local` (already git-ignored). Never put secrets in `NEXT_PUBLIC_` variables.
 
-| Variable                   | Service    | Purpose                                                                                                   |
-| -------------------------- | ---------- | --------------------------------------------------------------------------------------------------------- |
-| `AI_INTAKE_ENABLED`        | AI intake  | Feature flag (`true`/`false`). Defaults to `false`; fails closed.                                         |
-| `GEMINI_API_KEY`           | AI intake  | Server-only Google AI Studio API key (`x-goog-api-key` header).                                           |
-| `GEMINI_MODEL`             | AI intake  | Must exist in `VERIFIED_INTAKE_MODEL_PRICING` (`src/lib/ai/config.ts`). Default: `gemini-3.5-flash-lite`. |
-| `UPSTASH_REDIS_REST_URL`   | Security   | HTTPS Upstash Redis REST URL for shared rate limits and LLM spend cap.                                    |
-| `UPSTASH_REDIS_REST_TOKEN` | Security   | Upstash Redis REST bearer token.                                                                          |
-| `RATE_LIMIT_SECRET`        | Security   | Random secret (≥16 chars) for HMAC-SHA256 hashing of client IPs and recipient emails.                     |
-| `AI_DAILY_BUDGET_USD`      | AI intake  | Hard daily LLM cap in USD (`> 0` and `<= 5.00`). Default: `4.50`.                                         |
-| `TRUSTED_IP_HEADER`        | Security   | Explicit proxy IP header outside Vercel (Vercel uses `x-vercel-forwarded-for`).                           |
-| `SUPABASE_URL`             | Reports DB | HTTPS Supabase project URL (`https://<project-ref>.supabase.co`).                                         |
-| `SUPABASE_SECRET_KEY`      | Reports DB | Modern server-only Supabase secret key (`sb_secret_...`). Bypasses RLS — server only.                     |
-| `RESEND_API_KEY`           | Email      | Resend API key for report delivery emails.                                                                |
-| `EMAIL_FROM`               | Email      | Verified sender (note: `onboarding@resend.dev` only delivers to your own Resend account email).           |
-| `APP_URL`                  | Origins    | Trusted canonical origin for report links, canonical tags, and OG images (`https://` in production).      |
+| Variable                   | Service    | Purpose                                                                                                    |
+| -------------------------- | ---------- | ---------------------------------------------------------------------------------------------------------- |
+| `AI_INTAKE_ENABLED`        | AI intake  | Feature flag (`true`/`false`). Defaults to `false`; fails closed.                                          |
+| `GEMINI_API_KEY`           | AI intake  | Server-only Google AI Studio API key (`x-goog-api-key` header).                                            |
+| `GEMINI_MODEL`             | AI intake  | Must exist in `VERIFIED_INTAKE_MODEL_PRICING` (`src/lib/ai/config.ts`). Default: `gemini-3.5-flash-lite`.  |
+| `UPSTASH_REDIS_REST_URL`   | Security   | HTTPS Upstash Redis REST URL for shared rate limits and LLM spend cap.                                     |
+| `UPSTASH_REDIS_REST_TOKEN` | Security   | Upstash Redis REST bearer token.                                                                           |
+| `RATE_LIMIT_SECRET`        | Security   | Random secret (≥16 chars) for HMAC-SHA256 hashing of client IPs and recipient emails.                      |
+| `AI_DAILY_BUDGET_USD`      | AI intake  | Hard daily LLM cap in USD (`> 0` and `<= 5.00`). Default: `4.50`.                                          |
+| `TRUSTED_IP_HEADER`        | Security   | Explicit proxy IP header outside Vercel (Vercel uses `x-vercel-forwarded-for`).                            |
+| `SUPABASE_URL`             | Reports DB | HTTPS Supabase project URL (`https://<project-ref>.supabase.co`).                                          |
+| `SUPABASE_SECRET_KEY`      | Reports DB | Modern server-only Supabase secret key (`sb_secret_...`). Bypasses RLS — server only.                      |
+| `EMAIL_PROVIDER`           | Email      | Active adapter: `resend` (default, backward-compatible) or `smtp`. Never auto-falls back across providers. |
+| `RESEND_API_KEY`           | Email      | Resend API key (used when `EMAIL_PROVIDER=resend`).                                                        |
+| `SMTP_HOST`                | Email      | SMTP relay hostname (used when `EMAIL_PROVIDER=smtp`; Node.js runtime).                                    |
+| `SMTP_PORT`                | Email      | SMTP port (`1–65535`; typically `587` STARTTLS or `465` implicit TLS).                                     |
+| `SMTP_SECURE`              | Email      | `true` for implicit TLS (`465`), `false` for STARTTLS (`587`). Defaults to `port === 465`.                 |
+| `SMTP_USER`                | Email      | SMTP authentication username.                                                                              |
+| `SMTP_PASS`                | Email      | SMTP authentication password / app password (server-only).                                                 |
+| `EMAIL_FROM`               | Email      | Sender reused by both Resend and SMTP (`onboarding@resend.dev` only sends to your Resend account email).   |
+| `APP_URL`                  | Origins    | Trusted canonical origin for report links, canonical tags, and OG images (`https://` in production).       |
 
 Generate `RATE_LIMIT_SECRET` locally:
 
@@ -87,7 +95,7 @@ The app-level `$5/day` cap only guards requests sent through this app's `POST /a
 
 ### Local database migration (Supabase)
 
-Run `supabase/migrations/202612230001_prefix_reports.sql` in the Supabase SQL Editor (or via `supabase db push` when linked). It creates `public.reports`, `public.leads`, and `public.report_leads` with RLS enabled, revokes all `anon`/`authenticated` permissions, and installs the atomic `create_report_with_lead` and `update_report_email_delivery` RPC functions granted only to `service_role`.
+Run `supabase/migrations/202612230001_prefix_reports.sql` followed by `supabase/migrations/202612230002_grant_service_role_select.sql` in the Supabase SQL Editor (or via `supabase db push` when linked). They create `public.reports`, `public.leads`, and `public.report_leads` with RLS enabled, revoke all `anon`/`authenticated` permissions, install the atomic `create_report_with_lead` and `update_report_email_delivery` RPC functions granted only to `service_role`, and grant `service_role` `SELECT` on `public.reports`.
 
 ## Testing
 

@@ -14,11 +14,11 @@ Landing sections and anchor navigation; 18 priced models across six providers; m
 
 ## Decisions and limitations
 
-Live AI intake (`POST /api/intake`), report persistence (`POST /api/reports`), Resend email delivery, redacted public reports (`/report/[publicId]`), and dynamic `1200×630` Open Graph images are all verified locally via `.env.local` (after running `202612230002_grant_service_role_select.sql` and fixing the Satori OG image renderer). Production Vercel deployment, custom Resend domain verification, mobile Lighthouse checks, and demo video remain pending. Prices are checked snapshots; `GPT-4o` stays unsupported until verified pricing is added. The 20% Meterline commitment is hypothetical and shown separately. No analytics SDK or live traffic exists yet.
+Live AI intake (`POST /api/intake`), Supabase report persistence (`POST /api/reports`), saved report loading (`/report/[publicId]`), dynamic `1200×630` Open Graph images, Resend test email (own-account address), and Nodemailer Gmail SMTP external delivery (note: **landed in spam**) are verified locally via `.env.local`. Production Vercel deployment, custom-domain email deliverability (SPF/DKIM/DMARC), production email testing, mobile Lighthouse checks, and demo video remain pending. Prices are checked snapshots; `GPT-4o` stays unsupported until verified pricing is added. The 20% Meterline commitment is hypothetical and shown separately. No analytics SDK or live traffic exists yet.
 
 ## Run
 
-`npm ci`; `npm run dev` (Windows reserves port 3000). Checks: `npm run lint`, `npm run typecheck`, `npm run test`, `npm run build`, `npm run test:e2e`, `npm run format:check`. Browser install: `npx playwright install chromium`. Day 5 local verification: **109 unit tests** (including 4 real unmocked `next/og` `ImageResponse` tests) and **27 production browser tests** passed; lint, strict typecheck, formatting, production build, and live OG PNG check (`1200×630`, `44,828` bytes) passed. Details: TESTS.md.
+`npm ci`; `npm run dev` (Windows reserves port 3000). Checks: `npm run lint`, `npm run typecheck`, `npm run test`, `npm run build`, `npm run test:e2e`, `npm run format:check`. Browser install: `npx playwright install chromium`. Latest local verification: **115 unit tests** (including 4 real unmocked `ImageResponse` tests and 6 SMTP/Resend adapter tests) and **27 production browser tests** passed; lint, strict typecheck, formatting, and production build passed. Details: TESTS.md.
 
 ## Assignment compliance checklist
 
@@ -32,7 +32,7 @@ Live AI intake (`POST /api/intake`), report persistence (`POST /api/reports`), R
 - [x] Threshold-based consultation/report/alert messaging (wired to inline `SaveReportPanel` on Day 5).
 - [x] AI extraction, schema validation, inferred markers, user review, failure/manual fallback; live local Gemini + Redis verification passed, plus 31 Day 4 unit tests and 6 browser tests.
 - [x] IP limits, maximum input, hard $5/day spend cap with concurrent-safe atomic Redis Lua storage (verified live Redis connectivity; production deployment env vars pending Day 5).
-- [x] Backend lead/report storage, optional company/role/spend, transactional email (Supabase persistence verified locally; custom-domain external email delivery & production deployment pending).
+- [x] Backend lead/report storage, optional company/role/spend, transactional email (Supabase persistence, Resend own-account delivery, and Nodemailer Gmail SMTP external delivery verified locally; Gmail SMTP landed in spam — production domain auth & deployment pending).
 - [x] Unique public redacted URLs, dynamic OG image and Twitter/X tags (verified locally including `1200×630` PNG; live deployed URL preview pending).
 - [ ] Live deployed URL; mobile Lighthouse >=85 performance, >=90 accessibility/best practices.
 - [ ] Public repo, green remote CI, README 3+ screenshots and demo link.
