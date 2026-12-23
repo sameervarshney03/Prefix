@@ -1,7 +1,13 @@
+import { parseEmailProviderName } from "@/lib/email/provider";
+import type { EmailProviderName } from "@/lib/email/types";
+
 export const REPORT_LIMITS = {
   maxRequestBodyBytes: 32_768, // 32 KB max HTTP body
   dbTimeoutMs: 8_000, // 8s timeout on Supabase PostgREST
   emailTimeoutMs: 10_000, // 10s timeout on Resend
+  smtpConnectionTimeoutMs: 8_000, // 8s TCP/TLS connect timeout
+  smtpGreetingTimeoutMs: 8_000, // 8s SMTP greeting timeout
+  smtpSocketTimeoutMs: 10_000, // 10s socket inactivity timeout
   ipRateLimitMax: 5, // 5 report submissions...
   ipRateLimitWindowSeconds: 600, // ...per 10 minutes per hashed IP
   emailCooldownMax: 1, // 1 email per recipient...
@@ -16,12 +22,35 @@ export interface ReportsRuntimeConfig {
   upstashRedisRestUrl: string;
   upstashRedisRestToken: string;
   rateLimitSecret: string;
+  emailProvider: EmailProviderName | "invalid";
   resendApiKey: string;
+  smtpHost: string;
+  smtpPort: number | null;
+  smtpSecure: boolean;
+  smtpUser: string;
+  smtpPass: string;
   emailFrom: string;
   appUrl: string;
   trustedIpHeader: string | null;
   nodeEnv: string;
   isVercel: boolean;
+}
+
+function parseSmtpPort(raw: string | undefined): number | null {
+  if (!raw || !raw.trim()) return null;
+  const parsed = Number(raw.trim());
+  if (!Number.isInteger(parsed) || parsed < 1 || parsed > 65_535) return null;
+  return parsed;
+}
+
+function parseSmtpSecure(
+  raw: string | undefined,
+  port: number | null,
+): boolean {
+  const normalized = raw?.trim().toLowerCase() ?? "";
+  if (normalized === "true") return true;
+  if (normalized === "false") return false;
+  return port === 465;
 }
 
 /**
@@ -125,6 +154,7 @@ export function readReportsWriteConfig(
     };
   }
 
+  const smtpPort = parseSmtpPort(env.SMTP_PORT);
   return {
     ok: true,
     config: {
@@ -133,7 +163,13 @@ export function readReportsWriteConfig(
       upstashRedisRestUrl,
       upstashRedisRestToken,
       rateLimitSecret,
+      emailProvider: parseEmailProviderName(env.EMAIL_PROVIDER),
       resendApiKey: env.RESEND_API_KEY?.trim() ?? "",
+      smtpHost: env.SMTP_HOST?.trim() ?? "",
+      smtpPort,
+      smtpSecure: parseSmtpSecure(env.SMTP_SECURE, smtpPort),
+      smtpUser: env.SMTP_USER?.trim() ?? "",
+      smtpPass: env.SMTP_PASS ?? "",
       emailFrom: env.EMAIL_FROM?.trim() ?? "",
       appUrl,
       trustedIpHeader: env.TRUSTED_IP_HEADER?.trim().toLowerCase() || null,

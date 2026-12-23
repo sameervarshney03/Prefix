@@ -27,11 +27,8 @@ import {
   createUpstashRedisClient,
   type RedisCommandClient,
 } from "@/lib/security/redis";
-import {
-  EmailProviderError,
-  createResendEmailProvider,
-  type EmailProvider,
-} from "@/lib/email/resend";
+import { resolveEmailProvider } from "@/lib/email/provider";
+import { EmailProviderError, type EmailProvider } from "@/lib/email/types";
 import {
   REPORT_LIMITS,
   readReportsWriteConfig,
@@ -90,7 +87,10 @@ function fail(
   };
 }
 
-function emailMessageForStatus(status: EmailDeliveryStatus): string {
+function emailMessageForStatus(
+  status: EmailDeliveryStatus,
+  lastError?: string | null,
+): string {
   switch (status) {
     case "sent":
       return "Your report was saved and emailed to you.";
@@ -99,6 +99,9 @@ function emailMessageForStatus(status: EmailDeliveryStatus): string {
     case "rate_limited":
       return "Your report was saved, but email delivery was skipped because an email was sent recently. Copy the link below.";
     case "failed":
+      if (lastError === "uncertain") {
+        return "Your report was saved, but email delivery could not be confirmed after connecting. Check your inbox or copy the link below — no automatic retry was sent.";
+      }
       return "Your report was saved, but email delivery failed. Copy the link below — you don't need to recreate your report.";
     default:
       return "Your report was saved. Copy the link below.";
@@ -275,16 +278,18 @@ export async function createAndDeliverReport(
     };
   }
 
-  // 6. Attempt transactional email delivery if user opted into delivery and Resend is configured.
+  // 6. Attempt transactional email delivery via the single configured adapter.
+  // Never switches providers automatically after a failed send.
   const emailProvider =
     deps.emailProvider !== undefined
       ? deps.emailProvider
-      : config.resendApiKey && config.emailFrom
-        ? createResendEmailProvider({
-            apiKey: config.resendApiKey,
-            from: config.emailFrom,
-          })
-        : null;
+      : resolveEmailProvider(config);
+
+  if (deps.emailProvider === undefined && config.emailProvider === "invalid") {
+    logDev(config.nodeEnv, "email_provider_invalid", {
+      note: "EMAIL_PROVIDER must be 'resend' or 'smtp'.",
+    });
+  }
 
   let emailStatus: EmailDeliveryStatus = "pending";
   let providerId: string | null = null;
@@ -372,7 +377,7 @@ export async function createAndDeliverReport(
         createdAt: saved.createdAt,
         savingsBand: computed.savingsBand,
         emailStatus,
-        emailMessage: emailMessageForStatus(emailStatus),
+        emailMessage: emailMessageForStatus(emailStatus, lastError),
         isDuplicate: saved.isDuplicate,
       },
     },
