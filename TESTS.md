@@ -1,10 +1,10 @@
 # Automated tests and verification
 
-Current permanent suite: **115 Vitest unit tests** across 8 files and **27 Playwright browser tests** across 4 files (**142 automated tests total**). Deleted temporary diagnostic scripts used while debugging the live Gemini HTTP 400 error aren't counted here.
+Current permanent suite: **117 Vitest unit tests** across 9 files and **29 Playwright browser tests** across 4 files (**146 automated tests total**). Deleted temporary diagnostic scripts used while debugging the live Gemini HTTP 400 error aren't counted here.
 
 ## Assignment minimum check
 
-- At least 8 automated tests: **Met** (116 permanent tests).
+- At least 8 automated tests: **Met** (146 permanent tests).
 - At least 5 cost engine tests: **Met** (9 baseline tests in `foundation.test.ts` + 22 optimization tests in `optimization.test.ts`).
 - At least 1 test proving savings aren't double-counted: **Met** (`keeps replacement and routing mutually exclusive`, `reconciles the controlled hand-calculated $1,000 example`, `uses replacement-model cache rates and does not double-charge cached tokens`, `stacks only documented Claude batch and cache rates on the same traffic`, `rejects invalid assumptions and never returns excess cost across real configurations`).
 - At least 2 LLM output validation tests: **Met** (16 tests in `tests/unit/intake-validation.test.ts`).
@@ -12,9 +12,9 @@ Current permanent suite: **115 Vitest unit tests** across 8 files and **27 Playw
 ## Commands
 
 ```sh
-npm run test                                              # 93 Vitest unit tests (mocked AI/Redis)
+npm run test                                              # 117 Vitest unit tests (mocked AI/Redis/DB/email)
 npx playwright install chromium                           # one-time browser install
-npm run build && npm run test:e2e                         # 23 Playwright E2E tests against production build
+npm run build && npm run test:e2e                         # 29 Playwright E2E tests against production build
 ```
 
 On Windows with Chrome already installed:
@@ -25,7 +25,7 @@ $env:PLAYWRIGHT_CHANNEL = 'chrome'; npm run test:e2e
 
 Playwright uses dedicated port `4327` (`reuseExistingServer: false`) so it never attaches to an old dev server on port `4317`.
 
-## Unit test inventory (Vitest — 93 tests)
+## Unit test inventory (Vitest — 117 tests)
 
 ### `tests/unit/foundation.test.ts` (30 tests)
 
@@ -172,7 +172,12 @@ Playwright uses dedicated port `4327` (`reuseExistingServer: false`) so it never
 - `keeps Resend REST adapter working with shared template and Idempotency-Key`
 - `preserves saved report on uncertain SMTP failure and prevents duplicate send on replay`
 
-## Browser test inventory (Playwright — 27 tests)
+### `tests/unit/download-image.test.ts` (2 tests — mocked `fetch`/DOM)
+
+- `downloads PNG with prefix-savings-report.png filename and revokes object URL`
+- `returns friendly error on HTTP failure, wrong content type, empty blob, or network error`
+
+## Browser test inventory (Playwright — 29 tests)
 
 ### `tests/e2e/calculator.spec.ts` (8 tests)
 
@@ -206,12 +211,14 @@ Playwright uses dedicated port `4327` (`reuseExistingServer: false`) so it never
 - `mobile: intake and review stay within viewport` (`360×800`)
 - `iphone: intake and review stay within viewport` (`390×844`)
 
-### `tests/e2e/reports.spec.ts` (4 tests)
+### `tests/e2e/reports.spec.ts` (6 tests)
 
 - `results are visible before email ask, save form validates, prevents double submit, and shows copy link`
 - `email failure after persistence still returns saved report link`
 - `save report form fits mobile viewport without horizontal overflow` (`360×800`)
 - `malformed public report link returns 404 page safely`
+- `hero removes reassurance row and keeps layout clean across desktop and mobile` (`1440×900` and `360×800`)
+- `opengraph-image endpoint returns valid 1200x630 PNG response`
 
 ## Mocked vs. real integration checks
 
@@ -223,6 +230,7 @@ Playwright uses dedicated port `4327` (`reuseExistingServer: false`) so it never
   - Live `processIntakeRequest()` with real Upstash Redis + real Gemini `gemini-3.5-flash-lite` returned HTTP `200` in **9.16 seconds** (single observed run, not a benchmark), extracting 2 workloads with `"GPT models"` left unresolved (`missing`).
   - Live browser check confirmed extraction and review worked end-to-end.
   - After running `supabase/migrations/202612230002_grant_service_role_select.sql`, read-only production-server checks against an existing saved report returned: `GET /api/reports/[publicId]` HTTP `200` (no `email` or `company` keys), `GET /report/[publicId]` HTTP `200` with `og:image` and `twitter:image` meta tags, and `GET /report/[publicId]/opengraph-image` HTTP `200` (`image/png`, `44,828` bytes, valid PNG signature, `1200×630`). Preview saved to `test-results/og-preview.png` and visually inspected.
+  - Real Playwright download check against an existing saved report on the local production server confirmed clicking **Download image** downloaded `prefix-savings-report.png` (`42,303` bytes, valid PNG signature, `1200×630`, `"Savings image downloaded."` status with zero alerts) and that both desktop (`1440×900`) and mobile (`360×800`) public report layouts have no horizontal overflow.
   - Not yet verified in a deployed production environment or under real concurrent Redis load.
 
 ## Environment notes
