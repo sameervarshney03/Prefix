@@ -40,7 +40,7 @@ for (const [label, width, height] of [
     if (label === "desktop" || label === "mobile")
       await page
         .getByRole("region", { name: "Optimization results" })
-        .screenshot({ path: `docs/screenshots/phase3-results-${label}.png` });
+        .screenshot({ path: `test-results/phase3-results-${label}.png` });
   });
 }
 
@@ -107,8 +107,8 @@ test("multiple workloads and threshold messaging are honest", async ({
     page.getByText("Your setup may already be efficient."),
   ).toBeVisible();
   await expect(
-    page.getByRole("button", { name: /Price-drop alerts/ }),
-  ).toBeDisabled();
+    page.getByRole("button", { name: /price-drop signup/i }),
+  ).toBeEnabled();
 });
 
 test("large savings shows separate fictional commitment scenario", async ({
@@ -123,6 +123,6 @@ test("large savings shows separate fictional commitment scenario", async ({
     page.getByText("hypothetical 20% commitment discount", { exact: false }),
   ).toBeVisible();
   await expect(
-    page.getByRole("button", { name: /Book a consultation/ }),
-  ).toBeDisabled();
+    page.getByRole("button", { name: /Save report & request intro/i }),
+  ).toBeEnabled();
 });
