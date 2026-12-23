@@ -1,6 +1,5 @@
 import {
   ArrowRight,
-  Check,
   Layers3,
   SlidersHorizontal,
   ScanLine,
@@ -76,10 +75,6 @@ export default function Home() {
               </a>
               <ExampleLink />
             </div>
-            <p className="trust">
-              <Check size={15} /> Free to use <span>·</span> No login required{" "}
-              <span>·</span> Your data stays local
-            </p>
             <div className="hero-caption">
               <span>01 / THE FOUNDATION</span>
               <p>Spend less on AI. See exactly how.</p>

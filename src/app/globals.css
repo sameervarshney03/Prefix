@@ -206,20 +206,9 @@ h1 > span {
   gap: 12px;
   flex-wrap: wrap;
 }
-.trust {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  font-size: 11px;
-  margin-top: 17px;
-  flex-wrap: wrap;
-}
-.trust svg {
-  color: var(--green);
-}
 .hero-caption {
   border-left: 2px solid #b7cabe;
-  margin-top: 40px;
+  margin-top: 32px;
   padding-left: 12px;
 }
 .hero-caption span {
