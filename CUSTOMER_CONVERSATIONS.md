@@ -1,6 +1,6 @@
-# Customer conversations — interview worksheet
+# Customer conversations
 
-I have recorded one genuine conversation. I still need two more conversations with people who pay for LLM APIs.
+I spoke with one developer who pays for LLM APIs and permitted me to quote him by initials.
 
 ## Preparation
 
@@ -37,26 +37,4 @@ I used this feedback to evaluate cache benefits and costs for each model, explai
 
 ## Conversation 2
 
-- Date and duration:
-- Name or initials (with permission):
-- Role and company stage:
-- Approximate monthly LLM spend:
-- Direct quote 1 (verbatim):
-- Direct quote 2 (verbatim):
-- Direct quote 3 (verbatim):
-- Most surprising observation:
-- What changed in the product:
-- Notes:
-
 ## Conversation 3
-
-- Date and duration:
-- Name or initials (with permission):
-- Role and company stage:
-- Approximate monthly LLM spend:
-- Direct quote 1 (verbatim):
-- Direct quote 2 (verbatim):
-- Direct quote 3 (verbatim):
-- Most surprising observation:
-- What changed in the product:
-- Notes:

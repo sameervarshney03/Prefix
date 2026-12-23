@@ -1,10 +1,10 @@
 # Automated tests and verification
 
-Current permanent suite: **117 Vitest unit tests** across 9 files and **29 Playwright browser tests** across 4 files (**146 automated tests total**). Deleted temporary diagnostic scripts used while debugging the live Gemini HTTP 400 error aren't counted here.
+Current permanent suite: **119 Vitest unit tests** across 9 files and **31 Playwright browser tests** across 4 files (**150 automated tests total**). Deleted temporary diagnostic scripts used while debugging the live Gemini HTTP 400 error aren't counted here.
 
 ## Assignment minimum check
 
-- At least 8 automated tests: **Met** (146 permanent tests).
+- At least 8 automated tests: **Met** (150 permanent tests).
 - At least 5 cost engine tests: **Met** (9 baseline tests in `foundation.test.ts` + 22 optimization tests in `optimization.test.ts`).
 - At least 1 test proving savings aren't double-counted: **Met** (`keeps replacement and routing mutually exclusive`, `reconciles the controlled hand-calculated $1,000 example`, `uses replacement-model cache rates and does not double-charge cached tokens`, `stacks only documented Claude batch and cache rates on the same traffic`, `rejects invalid assumptions and never returns excess cost across real configurations`).
 - At least 2 LLM output validation tests: **Met** (16 tests in `tests/unit/intake-validation.test.ts`).
@@ -12,9 +12,9 @@ Current permanent suite: **117 Vitest unit tests** across 9 files and **29 Playw
 ## Commands
 
 ```sh
-npm run test                                              # 117 Vitest unit tests (mocked AI/Redis/DB/email)
+npm run test                                              # 119 Vitest unit tests (mocked AI/Redis/DB/email)
 npx playwright install chromium                           # one-time browser install
-npm run build && npm run test:e2e                         # 29 Playwright E2E tests against production build
+npm run build && npm run test:e2e                         # 31 Playwright E2E tests against production build
 ```
 
 On Windows with Chrome already installed:
@@ -25,7 +25,7 @@ $env:PLAYWRIGHT_CHANNEL = 'chrome'; npm run test:e2e
 
 Playwright uses dedicated port `4327` (`reuseExistingServer: false`) so it never attaches to an old dev server on port `4317`.
 
-## Unit test inventory (Vitest — 117 tests)
+## Unit test inventory (Vitest — 119 tests)
 
 ### `tests/unit/foundation.test.ts` (30 tests)
 
@@ -137,7 +137,7 @@ Playwright uses dedicated port `4327` (`reuseExistingServer: false`) so it never
   - `rejects non-JSON content type, empty body, invalid JSON, and oversized body`
   - `fails closed with 503 when AI is disabled by default`
 
-### `tests/unit/reports.test.ts` (12 tests)
+### `tests/unit/reports.test.ts` (13 tests)
 
 - `report validation and financial integrity`:
   - `normalizes email and rejects invalid email, missing email, and excessive lengths`
@@ -155,13 +155,15 @@ Playwright uses dedicated port `4327` (`reuseExistingServer: false`) so it never
   - `rejects non-JSON, empty body, and oversized payload on POST /api/reports`
   - `rejects malformed publicId on GET /api/reports/[publicId]`
   - `distinguishes missing config, auth, permissions (42501), network, and invalid snapshot errors safely`
+- `validates UPSTASH_REDIS_REST_URL as HTTPS and enforces consent/intent consistency`
 
-### `tests/unit/og-image.test.ts` (4 tests — real `next/og` `ImageResponse`, unmocked)
+### `tests/unit/og-image.test.ts` (5 tests — real `next/og` `ImageResponse`, unmocked)
 
 - `renders a valid 1200x630 PNG for normal savings`
 - `renders a valid 1200x630 PNG for zero savings`
 - `renders a valid 1200x630 PNG for large savings figures`
 - `renders a valid 1200x630 PNG fallback for missing/unavailable reports`
+- `renders a valid 1200x630 PNG for the homepage default social card`
 
 ### `tests/unit/email-providers.test.ts` (6 tests — mocked Nodemailer/Resend)
 
@@ -177,7 +179,7 @@ Playwright uses dedicated port `4327` (`reuseExistingServer: false`) so it never
 - `downloads PNG with prefix-savings-report.png filename and revokes object URL`
 - `returns friendly error on HTTP failure, wrong content type, empty blob, or network error`
 
-## Browser test inventory (Playwright — 29 tests)
+## Browser test inventory (Playwright — 31 tests)
 
 ### `tests/e2e/calculator.spec.ts` (8 tests)
 
@@ -211,7 +213,7 @@ Playwright uses dedicated port `4327` (`reuseExistingServer: false`) so it never
 - `mobile: intake and review stay within viewport` (`360×800`)
 - `iphone: intake and review stay within viewport` (`390×844`)
 
-### `tests/e2e/reports.spec.ts` (6 tests)
+### `tests/e2e/reports.spec.ts` (8 tests)
 
 - `results are visible before email ask, save form validates, prevents double submit, and shows copy link`
 - `email failure after persistence still returns saved report link`
@@ -219,6 +221,8 @@ Playwright uses dedicated port `4327` (`reuseExistingServer: false`) so it never
 - `malformed public report link returns 404 page safely`
 - `hero removes reassurance row and keeps layout clean across desktop and mobile` (`1440×900` and `360×800`)
 - `opengraph-image endpoint returns valid 1200x630 PNG response`
+- `homepage sets default OG/Twitter metadata and serves valid 1200x630 PNG`
+- `optional consultation consent defaults unchecked and sends explicit choice`
 
 ## Mocked vs. real integration checks
 
@@ -235,4 +239,4 @@ Playwright uses dedicated port `4327` (`reuseExistingServer: false`) so it never
 
 ## Environment notes
 
-Windows reserves ports `2998–3097`, including Next.js default port `3000`. Use `npm run dev` (port `4317`). In GitHub Actions (`.github/workflows/ci.yml`), run `335eb3a` (Day 4 pushed state) completed with **`success`**; the follow-up Day 4 fixes in the working tree haven't been pushed yet.
+Windows reserves ports `2998–3097`, including Next.js default port `3000`. Use `npm run dev` (port `4317`). On GitHub Actions (`.github/workflows/ci.yml`), the latest pushed commit `ebd1caf` passed workflow run `51375204913` (`completed` / `success`). The reconciliation changes in the current working tree have not been committed or pushed yet.

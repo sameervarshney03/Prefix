@@ -18,7 +18,7 @@ Prefix is an occasional decision tool, not a daily habit product. Teams audit th
 
 ## Initial instrumentation plan
 
-When Day 5 adds backend storage, log minimal privacy-safe server events (no raw plain-English descriptions, no API keys, no raw IPs):
+When server-side event logging is added, log minimal privacy-safe events (no raw plain-English descriptions, no API keys, no raw IPs):
 
 - `intake_requested`, `intake_succeeded`, `intake_failed` (error code only)
 - `intake_confirmed` (count of workloads, append vs. replace)

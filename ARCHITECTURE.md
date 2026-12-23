@@ -1,8 +1,8 @@
 # Architecture
 
-This doc separates what is implemented today (Days 1–4) from what is planned for Days 5–6 and beyond.
+This doc separates what is implemented today (through Day 5, deployed at `https://prefix-iota.vercel.app/`) from future scaling ideas.
 
-## Current system architecture (Days 1–4)
+## Current system architecture (Days 1–5)
 
 ```mermaid
 flowchart LR
@@ -33,7 +33,7 @@ flowchart LR
 
 ## Stack and responsibilities
 
-- **Next.js 16.5.3 App Router + React 19 + strict TypeScript:** Renders the landing page statically (`○ /`) and runs `POST /api/intake` dynamically on Node.js (`ƒ /api/intake`). Keeps React out of pricing and math modules so the same engine can run on the server in Day 5.
+- **Next.js 16.5.3 App Router + React 19 + strict TypeScript:** Statically prerenders the landing page (`○ /`) and default social card (`○ /opengraph-image`), and runs API routes and public report pages dynamically on Node.js (`ƒ /api/intake`, `ƒ /api/reports`, `ƒ /api/reports/[publicId]`, `ƒ /report/[publicId]`, `ƒ /report/[publicId]/opengraph-image`). Keeps React out of pricing and math modules so the same engine runs identically in both the browser and the server.
 - **Tailwind CSS v4 + Lucide + Motion:** Simple utility styling with CSS custom properties for Prefix's warm off-white, charcoal, and emerald palette. Motion is limited to the hero preview and honors `prefers-reduced-motion`.
 - **React Hook Form + Zod v4:** RHF holds transient invalid draft inputs smoothly; Zod guards every trust boundary (form, `localStorage`, API request, LLM output, and optimizer input).
 - **Native `fetch` + Node `crypto`:** Calling Gemini REST `v1beta` and Upstash Redis REST directly avoids heavy SDK dependencies and hidden automatic retries.
@@ -70,7 +70,7 @@ Model replacement and routing are mutually exclusive candidates. Batch applies o
 
 ## Rate limiting and daily spend cap
 
-- **Rate limiting (`src/lib/security/rate-limit.ts`):** Reusable atomic fixed-window Lua script on Upstash Redis (`prefix:rl:v1:<namespace>:<hmacKey>`). Intake uses `5` requests per `10` minutes per IP and returns HTTP `429` with `Retry-After`. Day 5 lead capture can reuse `createRateLimiter({ namespace: "lead-capture", ... })`.
+- **Rate limiting (`src/lib/security/rate-limit.ts`):** Reusable atomic fixed-window Lua script on Upstash Redis (`prefix:rl:v1:<namespace>:<hmacKey>`). Intake uses `5` requests per `10` minutes per IP (`intake`) and returns HTTP `429` with `Retry-After`. Report creation and email delivery reuse the same helper under separate namespaces: `reports` (`5/10m/IP`), `report-email` (`1/10m/recipient`), and `report-email-daily` (`100/UTC day`).
 - **IP privacy (`src/lib/security/client-ip.ts`):** Reads only `x-vercel-forwarded-for` on Vercel or an explicit `TRUSTED_IP_HEADER` elsewhere. Missing headers collapse into `"untrusted-client"` instead of trusting spoofable `x-forwarded-for`. Raw IPs are hashed with `HMAC-SHA256(RATE_LIMIT_SECRET, ip)` (truncated to 32 hex chars).
 - **Atomic daily budget (`src/lib/ai/budget.ts`):** Calculates a conservative worst-case reservation in integer micro-USD using `BigInt` upward rounding over `systemPromptBytes + jsonSchemaBytes + userPayloadBytes` (`× 5/4 + 512` overhead tokens) plus `maxOutputTokens = 4,096` (covers response and thinking tokens) and a `+10%` margin. For `gemini-3.5-flash-lite` (`$0.30/1M` input, `$2.50/1M` output, checked `2026-12-22`), reservations are around `$0.014–$0.018` per request.
 - **UTC boundary and failure safety:** Keys use `prefix:ai:budget:v1:<YYYY-MM-DD>` (48h TTL) computed once before reserving, so cross-midnight calls stay pinned to their reservation day. Reservations are never released on timeout (`15s`), network errors, invalid JSON, or HTTP `5xx`. `AI_DAILY_BUDGET_USD` cannot exceed `5.00` (default `4.50`).
@@ -87,10 +87,12 @@ Model replacement and routing are mutually exclusive candidates. Batch applies o
 - App-level `$5/day` cap protects only this app's `POST /api/intake` route; it cannot stop someone from spending the same Gemini key outside Prefix.
 - Model pricing and quality tiers are checked snapshots, not live feeds or benchmark runs across a unified test set.
 - Output limits for Mistral models and cache write/storage terms for several non-Claude providers remain unverified.
-- No database, email delivery, shareable URLs, analytics, or live deployment exist yet.
-- Optimizer time complexity is `O(W × M log M)` where `W <= 20` and `M = 18` — instantaneous in the browser today.
+- No analytics SDK, automatic price-drop alert scheduler, or live traffic data exists yet.
+- During local testing, the Nodemailer Gmail SMTP message landed in spam. Production inbox deliverability has not been verified yet; testing with a verified custom sending domain (SPF/DKIM/DMARC) remains pending.
+- Public report API responses cache briefly (`s-maxage=300`), so revoking a report can take up to five minutes to propagate through edge caches.
+- Optimizer time complexity is `O(W × M log M)` where `W <= 20` and `M = 18` — instantaneous in both browser and server routes.
 
-## Day 5 persistence, email, and public report flow
+## Persistence, email, and public report flow (Day 5)
 
 ```mermaid
 flowchart LR
@@ -101,17 +103,22 @@ flowchart LR
   Engine --> RPC["Supabase RPC: create_report_with_lead"]
   RPC --> DB[(reports + leads + report_leads + RLS)]
   RPC --> EmailLimit[Redis recipient cooldown + daily cap]
-  EmailLimit --> Resend[Resend REST + Idempotency-Key]
+  EmailLimit --> EmailAdapter["EmailProvider interface (EMAIL_PROVIDER)"]
+  EmailAdapter -->|"resend (default)"| Resend[Resend REST + Idempotency-Key]
+  EmailAdapter -->|"smtp"| SMTP[Nodemailer SMTP TLS >= 1.2]
   Resend --> Status[Update email_status]
+  SMTP --> Status
   Share["GET /report/:publicId"] --> Allowlist[Explicit PublicReportView allowlist]
-  Allowlist --> Page[Read-only report page + noindex]
+  Allowlist --> Page[Read-only report page + Download PNG + noindex]
   Allowlist --> OG["1200x630 ImageResponse OG"]
 ```
 
-- **Database schema (`supabase/migrations/202612230001_prefix_reports.sql`):** Three tables: `public.reports` (immutable sanitized snapshots keyed by random `public_id`), `public.leads` (private email, optional company/role/spend band, explicit intent and consent flags), and `public.report_leads` (join table holding `idempotency_key` and email delivery state). RLS is enabled on all three with all permissions revoked from `public`, `anon`, and `authenticated`.
-- **Transactional writes:** `public.create_report_with_lead(...)` uses `pg_advisory_xact_lock(hashtextextended(p_idempotency_key, 0))` so concurrent retries cannot create duplicate reports or leads.
+- **Database schema (`supabase/migrations/202612230001_prefix_reports.sql` + `202612230002_grant_service_role_select.sql`):** Three tables: `public.reports` (immutable sanitized snapshots keyed by random `public_id`), `public.leads` (private email, optional company/role/spend band, explicit intent and consent flags), and `public.report_leads` (join table holding `idempotency_key` and email delivery state). RLS is enabled on all three with all permissions revoked from `public`, `anon`, and `authenticated`. `service_role` gets execute on the two RPCs and explicit `SELECT` on `public.reports` (no direct table grants on `leads` or `report_leads`).
+- **Config validation (`src/lib/reports/config.ts`):** Requires HTTPS URLs for `SUPABASE_URL`, `UPSTASH_REDIS_REST_URL`, and `APP_URL` in production (allowing `localhost`/`127.0.0.1` for local tests), plus `RATE_LIMIT_SECRET` ≥ 16 chars.
+- **Transactional writes and explicit consent:** `public.create_report_with_lead(...)` uses `pg_advisory_xact_lock(hashtextextended(p_idempotency_key, 0))` so concurrent retries cannot create duplicate reports or leads. Optional consultation and price-drop checkboxes default to `false` in `SaveReportPanel`; `createAndDeliverReport()` enforces consistency between server-computed `savingsBand`, `intent`, and explicit consent flags.
 - **Server-authoritative math:** `createReportRequestSchema` uses `z.strictObject` (rejecting client-supplied savings/totals) and `createAndDeliverReport()` recalculates the entire optimization report with `optimizeReport()`.
-- **Public privacy boundary (`src/features/reports/public.ts`):** `buildPublicReportSnapshot()` and `serializePublicReport()` explicitly allowlist fields and replace user-entered workload names with generic labels (`"Workload 1 · Chat"`). Emails, companies, roles, lead UUIDs, internal report UUIDs, delivery metadata, idempotency keys, and raw descriptions are never persisted in `report_snapshot` or returned by `/api/reports/[publicId]`, `/report/[publicId]`, or `opengraph-image.tsx`.
+- **Public privacy boundary (`src/features/reports/public.ts`):** `buildPublicReportSnapshot()` and `serializePublicReport()` explicitly allowlist fields and replace user-entered workload names with generic labels (`"Workload 1 · Chat"`). Emails, companies, roles, lead UUIDs, internal report UUIDs, delivery metadata, idempotency keys, and raw descriptions are never persisted in `report_snapshot` or returned by `/api/reports/[publicId]`, `/report/[publicId]`, or `opengraph-image.tsx`. The **Download image** button (`src/lib/reports/download-image.ts`) fetches `/report/[publicId]/opengraph-image` directly and downloads `prefix-savings-report.png`.
+- **Social metadata:** The homepage serves a static `1200×630` card via `src/app/opengraph-image.tsx` alongside default `openGraph`/`twitter` metadata in `src/app/layout.tsx` (without overriding `images`), while `/report/[publicId]/page.tsx` explicitly overrides metadata with the report's dynamic card.
 - **Email delivery lifecycle (`src/lib/email/`):** Provider-independent `EmailProvider` interface (`types.ts`) with shared `renderReportEmail()` HTML + plain-text template (`template.ts`). `resolveEmailProvider()` (`provider.ts`) selects `resend` (default REST adapter in `resend.ts`, `Idempotency-Key: report-email/<publicId>`, 10s timeout) or `smtp` (Nodemailer adapter in `smtp.ts`, Node.js runtime, TLS `>= 1.2` via implicit TLS or `requireTLS`, bounded 8s connect/greeting + 10s socket timeouts, `pool: false`, zero retries). Providers never auto-fallback on failure. Report links always use configured `APP_URL`, never untrusted `Host` headers. Persistent DB `idempotency_key` prevents duplicate sends across retries; SMTP timeouts after `DATA` are flagged honestly as `uncertain` without retrying automatically. If email fails, times out, hits cooldown, or isn't configured, the persisted report is preserved and returned with its usable link.
 - **Abuse protection:** Reuses `createRateLimiter()` with separate namespaces: `reports` (`5` req / `10` min / hashed IP), `report-email` (`1` email / `10` min / hashed email), and `report-email-daily` (`100` emails / UTC day).
 
@@ -119,5 +126,5 @@ flowchart LR
 
 **Not yet implemented:**
 
-- **Day 6 verification:** Configure Supabase + Resend credentials, deploy to Vercel, run live end-to-end checks (incognito report sharing, email delivery, social preview crawler, mobile Lighthouse).
+- **Production verification & deliverability:** Run live incognito checks on `https://prefix-iota.vercel.app/` (extraction, report persistence, email delivery, social previews, mobile Lighthouse) and configure a custom sending domain with SPF/DKIM/DMARC.
 - **At 10,000 reports/day:** Stateless route handlers behind CDN caching for immutable report pages and versioned pricing snapshots; indexed Postgres lookups and idempotent report/email writes; background queue for email retries; shared Upstash Redis sized for peak rate-limit and budget traffic; structured telemetry (real token usage vs. conservative reservations) and alert thresholds; explicit data retention policies. Measure actual traffic before adding queues or read replicas.

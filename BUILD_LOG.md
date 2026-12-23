@@ -32,8 +32,16 @@
 
 ## Day 5 — 2026-12-23
 
+**Hours worked:** 4 hours
+**Shipped today:** I built the Supabase PostgreSQL schema with Row Level Security, atomic RPC writes, and a follow-up migration restoring `service_role` read access. I added server-authoritative report creation (`POST /api/reports`), strict privacy allowlisting for public report links (`/report/[publicId]`), and configurable transactional email via Resend or Nodemailer SMTP using shared templates. On the UI side, I added inline lead capture with unchecked optional consents, a **Download image** action reusing the `1200×630` Open Graph PNG endpoint, a default homepage social card, and HTTPS validation for Redis report config, then cleaned up the hero section and refreshed screenshots. I deployed to `https://prefix-iota.vercel.app/` (verified `/` `200`, invalid report `404`, and OG PNG `200`), reconciled the docs, and passed `119` unit tests plus `31` Playwright tests.
+**Learned:** I learned the difference between calling a `SECURITY DEFINER` RPC and issuing a direct table `SELECT` in PostgreSQL once privileges are revoked from `public`. I also saw why server-side recalculation and an explicit public allowlist matter: never trusting client totals keeps reports accurate, and replacing free-text workload names with generic labels prevents leaking private details through shared URLs. Wiring Resend and Nodemailer taught me how to handle email failures and uncertain SMTP delivery without losing saved reports, and debugging `next/og` showed how strict Satori is about explicit `display: "flex"` containers and runtime font fetches.
+**Stuck on:** Two real runtime bugs slipped past builds and mocked tests. First, reading saved reports returned PostgreSQL `42501` (`permission denied for table reports`) even though report inserts worked via the `SECURITY DEFINER` RPC; adding `202612230002_grant_service_role_select.sql` to grant `SELECT` only to `service_role` fixed it without weakening RLS. Second, the OG image endpoint returned HTTP `500` because a multi-child `<div>` lacked `display: "flex"` and the `≋` glyph triggered a failed `400` font fetch; explicit flex styles and an inline SVG brand mark fixed it. On email testing, Nodemailer Gmail SMTP delivered externally, but the message landed in spam; production inbox deliverability still needs testing.
+**Tomorrow:** I'll commit and push the latest changes, verify live `POST` extraction, report saving, email delivery, and social previews in incognito on `https://prefix-iota.vercel.app/`, run mobile Lighthouse checks, record the demo video, and finish the remaining customer conversations and Day 6 notes.
+
+## Day 6 — 2026-12-24
+
 **Hours worked:**
-**Shipped today:** I built the Supabase PostgreSQL migration (`supabase/migrations/202612230001_prefix_reports.sql`) with RLS and atomic RPC writes, server-only Supabase PostgREST and Resend REST adapters, `POST /api/reports` with server recalculation and idempotency, `GET /api/reports/[publicId]` with a strict privacy allowlist (stripping emails, companies, roles, and free-text workload names), the read-only `/report/[publicId]` page, dynamic `1200×630` Open Graph images, and the inline `SaveReportPanel` inside `ResultsDashboard`. I reused the Redis rate limiter across `reports`, `report-email`, and `report-email-daily` namespaces, added 11 unit tests and 4 Playwright tests, and stopped `results.spec.ts` from overwriting tracked Day 3 screenshots.
+**Shipped today:**
 **Learned:**
 **Stuck on:**
-**Tomorrow:** I'll verify custom-domain external email delivery, deploy to Vercel, check mobile Lighthouse scores, record the demo video, and finish the remaining assignment docs.
+**Tomorrow:**

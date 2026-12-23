@@ -40,4 +40,4 @@ Prefix itself doubles as a low-friction diagnostic wedge for Meterline's core bu
 - **20** unique visitors completing at least one valid workload analysis.
 - **10** users trying plain-English intake and reaching editable review.
 - **3** users sharing feedback or reporting a missing model/pricing edge case.
-- **2** qualified leads submitting email/consultation requests once Day 5 backend flows launch.
+- **2** qualified leads submitting email/consultation requests through the deployed report flow.

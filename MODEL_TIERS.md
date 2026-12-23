@@ -50,6 +50,6 @@ During live intake testing, `GPT-4o` was flagged as unsupported and cleared for 
 
 ## Eligibility
 
-“Must stay frontier” allows only Frontier models for the selected task. “Good enough is fine” allows Frontier and Standard. “Cheapest that works” includes every tier that passes the minimum capability flag, context window and known output limit. I sort eligible alternatives by monthly cost; Phase 2 does not apply recommendations. In Phase 3, a switch with zero or negative savings should not be shown as a saving; the baseline remains available.
+“Must stay frontier” allows only Frontier models for the selected task. “Good enough is fine” allows Frontier and Standard. “Cheapest that works” includes every tier that passes the minimum capability flag, context window and known output limit. The optimization engine sorts eligible alternatives by monthly cost and never applies a switch with zero or negative savings; the baseline remains available.
 
 I would retest these tentative tiers with the user's prompts, quality rubric and pass threshold. Model revisions and independent benchmark results may change them. I have not fabricated scores or used model size or price as direct quality measures.

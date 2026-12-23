@@ -13,31 +13,38 @@ LLM bills are hard to audit across providers because token rates, long-context t
 - Verified snapshot of 18 models across six providers (OpenAI, Anthropic, Google Gemini, Mistral AI, DeepSeek, Groq) with long-context pricing rules and task-specific quality tiers.
 - Deterministic optimization engine comparing baseline, model replacement, routing, batch, and prompt caching in one ordered savings ledger (preventing double-counting).
 - Interactive results dashboard with savings waterfall, top eligible options, per-workload calculations, and a what-if simulator.
-- Lead capture & immutable report persistence (`POST /api/reports`) backed by Supabase PostgreSQL (`supabase/migrations/202612230001_prefix_reports.sql`) with Row Level Security, transactional RPC writes, idempotency keys, and server-side recalculation.
+- Lead capture & immutable report persistence (`POST /api/reports`) backed by Supabase PostgreSQL (`supabase/migrations/202612230001_prefix_reports.sql` and `202612230002_grant_service_role_select.sql`) with Row Level Security, transactional RPC writes, idempotency keys, and server-side recalculation.
 - Transactional report emails via a configurable provider interface (`EMAIL_PROVIDER=resend` default, or `EMAIL_PROVIDER=smtp` via Nodemailer) using shared HTML + plain-text templates, HTML escaping, persistent idempotency, and graceful fallback when email fails or isn't configured.
 - Public redacted report URLs (`/report/[publicId]`, `GET /api/reports/[publicId]`) with `noindex` headers and dynamic `1200×630` Open Graph / Twitter preview images (`opengraph-image.tsx`).
 - Abuse protection via Upstash Redis Lua scripts: intake rate limit (`5/10m/IP`) + daily micro-USD LLM spend cap (default `$4.50/day`, max `$5.00/day`), plus report rate limit (`5/10m/IP`), recipient email cooldown (`1/10m`), and daily email cap (`100/day`).
 
-Not built or verified yet (Day 6 / production): live Vercel deployment, demo video, measured mobile Lighthouse scores, custom-domain email authentication (SPF/DKIM/DMARC), production email testing, and automatic future price-drop alert emails.
+Deployed at `https://prefix-iota.vercel.app/` (read-only checks confirmed `/` `200`, invalid report `404`, and OG PNG `200`). Not verified in production yet: end-to-end production `POST` flows (intake, report creation, live email), measured mobile Lighthouse scores, custom-domain email authentication (SPF/DKIM/DMARC), and automatic future price-drop alert emails.
 
-**Email & SMTP limitations:** In local testing, Resend delivered to my own account email (`onboarding@resend.dev`) and Nodemailer Gmail SMTP delivered to an external recipient, **though the Gmail SMTP message landed in spam** (free/personal SMTP senders lack custom-domain reputation and DMARC alignment). SMTP also has no native server-side idempotency (duplicate sends are blocked by the database `idempotency_key` and Redis cooldowns), a socket drop after `DATA` leaves delivery status uncertain, and Nodemailer requires the Node.js runtime.
+**Email & SMTP limitations:** In local testing, Resend delivered to my own account email (`onboarding@resend.dev`) and Nodemailer Gmail SMTP delivered to an external recipient, **though the Gmail SMTP message landed in spam**. SMTP also has no native server-side idempotency (duplicate sends are blocked by the database `idempotency_key` and Redis cooldowns), a socket drop after `DATA` leaves delivery status uncertain, and Nodemailer requires the Node.js runtime.
 
 ## Screenshots and links
 
-- **Live deployment URL:** Not deployed yet (Vercel setup checklist ready below).
-- **Demo video:** Not recorded yet.
+- **Live deployment URL:** https://prefix-iota.vercel.app/ (homepage, `404` invalid report handling, and PNG OG rendering respond live; production `POST` API, email delivery, and mobile Lighthouse checks remain to be executed by hand).
 
-Local production browser captures (not deployment evidence):
+### Demo Video
 
-![Desktop](docs/screenshots/desktop.png)
+### Screenshots
 
-![Tablet](docs/screenshots/tablet.png)
+Refreshed local production captures using example workloads (no emails, credentials, or private report IDs):
 
-![Mobile](docs/screenshots/mobile.png)
+![Homepage on desktop](docs/screenshots/desktop.png)
 
-![Phase 3 results on desktop](docs/screenshots/phase3-results-desktop.png)
+![Workload calculator with example data](docs/screenshots/calculator-desktop.png)
 
-![Phase 3 results on mobile](docs/screenshots/phase3-results-mobile.png)
+![Savings results dashboard on desktop](docs/screenshots/phase3-results-desktop.png)
+
+![Public shared report page](docs/screenshots/public-report-desktop.png)
+
+![Homepage on tablet](docs/screenshots/tablet.png)
+
+![Homepage on mobile](docs/screenshots/mobile.png)
+
+![Savings results dashboard on mobile](docs/screenshots/phase3-results-mobile.png)
 
 ## Local setup
 
@@ -112,17 +119,17 @@ Install Playwright Chromium first with `npx playwright install chromium`. On Win
 
 ## Deployment checklist (Vercel)
 
-1. Create a Supabase project and run `supabase/migrations/202612230001_prefix_reports.sql`.
-2. Verify RLS is enabled on `reports`, `leads`, and `report_leads` and no anonymous access is granted.
-3. Configure Resend and verify your sending domain (or use `onboarding@resend.dev` only for testing to your own email).
+1. Create a Supabase project and run `supabase/migrations/202612230001_prefix_reports.sql` followed by `supabase/migrations/202612230002_grant_service_role_select.sql`.
+2. Verify RLS is enabled on `reports`, `leads`, and `report_leads`, `anon`/`authenticated` have no access, and `service_role` has `SELECT` on `public.reports`.
+3. Configure an email adapter: `EMAIL_PROVIDER=resend` (default; verify a sending domain or use `onboarding@resend.dev` only for testing to your own Resend account email) or `EMAIL_PROVIDER=smtp` (set `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `SMTP_USER`, `SMTP_PASS`, and `EMAIL_FROM`).
 4. Import this GitHub repo into Vercel (Next.js preset, root directory unchanged, npm lockfile).
-5. Add all required server-only environment variables in Vercel project settings, setting `APP_URL` to your production `https://...` URL.
+5. Add all required server-only environment variables in Vercel project settings, setting `APP_URL=https://prefix-iota.vercel.app` (or your custom domain).
 6. Redeploy after saving env vars.
 7. Open the deployed site in incognito, create a test report, verify email delivery (if configured), inspect `/report/<id>` and `/report/<id>/opengraph-image`, and check mobile Lighthouse scores (`>=85` perf, `>=90` a11y/BP).
 
 ## Decisions
 
-1. **Deterministic math instead of LLM calculations.** Only plain-English extraction calls an LLM. Every dollar total, long-context switch, cache break-even, and model ranking runs in pure TypeScript — and `POST /api/reports` recalculates everything server-side rather than trusting client totals. The downside is that extraction doesn't answer open-ended "what if" questions in chat, but every number is testable and reproducible.
+1. **Deterministic math instead of LLM calculations.** Only plain-English extraction calls an LLM. Every dollar total, long-context switch, cache break-even, and model ranking runs in pure TypeScript, and `POST /api/reports` recalculates everything server-side rather than trusting client totals. The downside is that extraction doesn't answer open-ended "what if" questions in chat, but every number is testable and reproducible.
 2. **Editable review screen before calculation.** Extracted drafts stop at a review panel with provenance badges instead of jumping straight to savings. It adds one extra click, yet it prevents guessed token counts or ambiguous models like `"GPT models"` from turning into misleading cost claims.
 3. **Conservative catalog rules over broad guessing.** Unknown cache or batch terms stay `unknown` rather than becoming `$0`, Mistral alternatives stay excluded until output limits are verified, and legacy models like `GPT-4o` are rejected until priced from official sources. That narrows recommendations, but avoids fake savings.
 4. **Compact Gemini JSON Schema with strict Zod checks on the server.** Gemini rejected the heavily bounded JSON Schema with HTTP `400` (`"too many states for serving"`). Dropping `maxLength`, `minItems`/`maxItems`, and `minimum`/`maximum` from the provider schema while keeping all bounds in Zod solved the error and kept validation in one place. The trade-off is that out-of-range values trigger a `502` on the server instead of failing during decoding.
