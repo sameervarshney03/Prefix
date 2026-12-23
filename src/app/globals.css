@@ -1369,6 +1369,129 @@ input[aria-invalid="true"] {
   background: #f5f5ef;
   border-color: #dbded3;
 }
+.result-cta.result-cta-expanded {
+  display: block;
+}
+.save-report-form {
+  display: grid;
+  gap: 14px;
+}
+.save-report-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.save-privacy-note {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  background: #fff;
+  border: 1px solid #cbd8ca;
+  border-radius: 5px;
+  padding: 10px 12px;
+  font-size: 11px;
+  line-height: 1.5;
+  color: #354940;
+}
+.save-privacy-note svg {
+  flex-shrink: 0;
+  margin-top: 2px;
+  color: var(--green);
+}
+.save-report-fields {
+  padding: 0;
+  gap: 12px;
+}
+.consent-list {
+  display: grid;
+  gap: 8px;
+}
+.consent-option {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  font-size: 12px;
+  color: var(--ink);
+  cursor: pointer;
+}
+.consent-option input[type="checkbox"] {
+  width: auto;
+  min-height: auto;
+  margin-top: 3px;
+  accent-color: var(--green);
+}
+.saved-report-box {
+  display: grid;
+  gap: 12px;
+}
+.saved-report-box .eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.saved-url {
+  font-family: monospace;
+  font-size: 12px;
+  background: #fff;
+  border: 1px solid #cbd8ca;
+  border-radius: 4px;
+  padding: 10px 12px;
+  overflow-wrap: anywhere;
+  color: var(--ink);
+}
+.public-report-shell {
+  min-height: 100vh;
+  background: var(--bg);
+}
+.public-nav-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.public-report-main {
+  padding-top: 48px;
+  padding-bottom: 64px;
+}
+.public-report-main h1 {
+  font-size: clamp(32px, 4.2vw, 48px);
+  letter-spacing: -2px;
+  margin: 10px 0 12px;
+}
+.public-panel-gap {
+  margin-top: 28px;
+}
+.public-share-note {
+  margin-top: 16px;
+}
+.public-privacy-box {
+  margin-bottom: 16px;
+}
+.public-assumptions {
+  margin: 0 0 20px;
+  padding-left: 18px;
+  display: grid;
+  gap: 4px;
+}
+.public-status-main {
+  min-height: 75vh;
+  display: grid;
+  place-items: center;
+  padding-top: 48px;
+  padding-bottom: 48px;
+}
+.public-status-card {
+  max-width: 560px;
+  width: 100%;
+  display: grid;
+  gap: 14px;
+}
+.public-status-card h1 {
+  font-size: clamp(28px, 4vw, 38px);
+  letter-spacing: -1.5px;
+}
 .result-cta h3 {
   margin: 8px 0;
 }

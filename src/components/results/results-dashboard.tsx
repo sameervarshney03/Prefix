@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { ArrowLeft, ArrowUpRight, RotateCcw } from "lucide-react";
+import { ArrowLeft, RotateCcw } from "lucide-react";
 import { qualities, type Workload } from "@/features/workloads/schema";
 import { money, perRequestMoney } from "@/lib/formatting/money";
 import {
@@ -10,6 +10,7 @@ import {
   type OptimizationControls,
   type OptimizationReport,
 } from "@/lib/optimization/engine";
+import { SaveReportPanel } from "./save-report-panel";
 
 const labels = {
   model: "Model switch",
@@ -552,39 +553,12 @@ export function ResultsDashboard({
           a report.
         </p>
       </section>
-      <section className={`result-cta ${band}`} aria-label="Next step">
-        <div>
-          <span className="eyebrow">
-            {band === "high"
-              ? "A LARGE OPPORTUNITY"
-              : band === "moderate"
-                ? "A PRACTICAL NEXT STEP"
-                : "A CLEAR ANSWER"}
-          </span>
-          <h3>
-            {band === "high"
-              ? "Explore a Meterline commitment."
-              : band === "moderate"
-                ? "Keep this analysis handy."
-                : "Your setup may already be efficient."}
-          </h3>
-          <p>
-            {band === "high"
-              ? `Technical savings are ${money(report.monthlySavings)} per month. A separate, hypothetical 20% commitment discount on the remaining spend would add ${money(report.committedAdditionalSavings)} per month. This is not a verified commercial offer.`
-              : band === "moderate"
-                ? "Review the model trade-offs and test representative prompts before changing production traffic. Report saving arrives with accounts and email in Phase 5."
-                : "We found less than $50/month in technical savings under these assumptions. Price-drop alerts are planned for Phase 5; no signup is active yet."}
-          </p>
-        </div>
-        <button type="button" disabled title="Available in Phase 5">
-          {band === "high"
-            ? "Book a consultation · coming soon"
-            : band === "moderate"
-              ? "Save report · coming soon"
-              : "Price-drop alerts · coming soon"}{" "}
-          <ArrowUpRight size={15} />
-        </button>
-      </section>
+      <SaveReportPanel
+        key={JSON.stringify({ rows, controls })}
+        report={report}
+        workloads={rows}
+        controls={controls}
+      />
     </section>
   );
 }
