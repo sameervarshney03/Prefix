@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { renderReportOgImage } from "@/lib/reports/og-image";
+import { renderHomeOgImage, renderReportOgImage } from "@/lib/reports/og-image";
 import type { PublicReportView } from "@/features/reports/types";
 
 const PNG_SIGNATURE = [137, 80, 78, 71, 13, 10, 26, 10];
@@ -101,6 +101,17 @@ describe("Open Graph image rendering (real next/og ImageResponse)", () => {
 
   it("renders a valid 1200x630 PNG fallback for missing/unavailable reports", async () => {
     const response = renderReportOgImage({ status: "not_found" });
+    expect(response.status).toBe(200);
+    expect(response.headers.get("content-type")).toBe("image/png");
+    const png = readPngHeader(await response.arrayBuffer());
+    expect(png.byteLength).toBeGreaterThan(5_000);
+    expect(png.signature).toEqual(PNG_SIGNATURE);
+    expect(png.width).toBe(1200);
+    expect(png.height).toBe(630);
+  });
+
+  it("renders a valid 1200x630 PNG for the homepage default social card", async () => {
+    const response = renderHomeOgImage();
     expect(response.status).toBe(200);
     expect(response.headers.get("content-type")).toBe("image/png");
     const png = readPngHeader(await response.arrayBuffer());

@@ -185,3 +185,77 @@ test("opengraph-image endpoint returns valid 1200x630 PNG response", async ({
   expect(buf.readUInt32BE(16)).toBe(1200);
   expect(buf.readUInt32BE(20)).toBe(630);
 });
+
+test("homepage sets default OG/Twitter metadata and serves valid 1200x630 PNG", async ({
+  page,
+  request,
+}) => {
+  await page.goto("/");
+  await expect(page.locator('meta[property="og:title"]')).toHaveAttribute(
+    "content",
+    /Prefix/,
+  );
+  await expect(page.locator('meta[property="og:image"]')).toHaveAttribute(
+    "content",
+    /opengraph-image/,
+  );
+  await expect(page.locator('meta[name="twitter:card"]')).toHaveAttribute(
+    "content",
+    "summary_large_image",
+  );
+
+  const res = await request.get("/opengraph-image");
+  expect(res.status()).toBe(200);
+  expect(res.headers()["content-type"]).toContain("image/png");
+  const buf = await res.body();
+  expect(buf.length).toBeGreaterThan(5_000);
+  expect(Array.from(buf.subarray(0, 8))).toEqual([
+    137, 80, 78, 71, 13, 10, 26, 10,
+  ]);
+  expect(buf.readUInt32BE(16)).toBe(1200);
+  expect(buf.readUInt32BE(20)).toBe(630);
+});
+
+test("optional consultation consent defaults unchecked and sends explicit choice", async ({
+  page,
+}) => {
+  const capturedBodies: Array<Record<string, unknown>> = [];
+  await page.route("**/api/reports", async (route) => {
+    capturedBodies.push(route.request().postDataJSON());
+    await route.fulfill({
+      status: 201,
+      contentType: "application/json",
+      body: JSON.stringify({
+        ok: true,
+        data: {
+          publicId: "AbCdEfGhIjKlMnOpQrStUvWx",
+          reportPath: "/report/AbCdEfGhIjKlMnOpQrStUvWx",
+          reportUrl:
+            "https://prefix.example.com/report/AbCdEfGhIjKlMnOpQrStUvWx",
+          createdAt: "2026-12-23T12:00:00.000Z",
+          savingsBand: "high",
+          emailStatus: "skipped_unconfigured",
+          emailMessage: "Your report was saved.",
+          isDuplicate: false,
+        },
+      }),
+    });
+  });
+
+  await page.goto("/");
+  await page.getByRole("button", { name: "Load example" }).click();
+  await page.getByLabel("Requests / month").first().fill("500000");
+  await page.getByRole("button", { name: /Analyze savings/ }).click();
+  await page
+    .getByRole("button", { name: /Save report & request intro/ })
+    .click();
+
+  const consultationBox = page.getByLabel(/interested in a Meterline/i);
+  await expect(consultationBox).not.toBeChecked();
+
+  await page.getByLabel(/Email address/).fill("optout@example.com");
+  await page.getByRole("button", { name: /Save & email report/ }).click();
+  await expect(page.getByText("Your report was saved.")).toBeVisible();
+  expect(capturedBodies[0].intent).toBe("save_report");
+  expect(capturedBodies[0].consentConsultationContact).toBe(false);
+});

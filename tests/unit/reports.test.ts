@@ -20,6 +20,7 @@ import {
   type ReportsRepository,
   type StoredPublicReportRow,
 } from "@/lib/reports/repository";
+import { readReportsWriteConfig } from "@/lib/reports/config";
 import {
   createAndDeliverReport,
   loadPublicReport,
@@ -569,5 +570,74 @@ describe("report API route handlers", () => {
     expect(
       (await loadPublicReport(validId, { repository: memRepo })).status,
     ).toBe("invalid_snapshot");
+  });
+
+  it("validates UPSTASH_REDIS_REST_URL as HTTPS and enforces consent/intent consistency", async () => {
+    expect(
+      readReportsWriteConfig({
+        ...TEST_ENV,
+        UPSTASH_REDIS_REST_URL: "http://example.upstash.io",
+      }).ok,
+    ).toBe(false);
+    expect(
+      readReportsWriteConfig({
+        ...TEST_ENV,
+        UPSTASH_REDIS_REST_URL: "not-a-url",
+      }).ok,
+    ).toBe(false);
+    expect(
+      readReportsWriteConfig({
+        ...TEST_ENV,
+        UPSTASH_REDIS_REST_URL: "http://localhost:8079",
+      }).ok,
+    ).toBe(true);
+    expect(readReportsWriteConfig(TEST_ENV).ok).toBe(true);
+
+    // Crafted request with intent="consultation" but consentConsultationContact=false
+    // must downgrade intent to "save_report" and keep consent false.
+    const repo = createInMemoryRepo();
+    const redis = createMockRedis();
+    const highWorkload = {
+      ...exampleWorkload("wl-high"),
+      provider: "OpenAI",
+      modelId: "gpt-6.3-astra",
+      requests: 500_000,
+      inputTokens: 2_000,
+      outputTokens: 500,
+      quality: "Good enough is fine",
+    };
+
+    const unconsented = await createAndDeliverReport(
+      validPayload({
+        idempotencyKey: "consent-check-1-12345678",
+        intent: "consultation",
+        consentConsultationContact: false,
+        consentPriceDropUpdates: false,
+        workloads: [highWorkload],
+      }),
+      new Headers({ "x-test-ip": "203.0.113.70" }),
+      { env: TEST_ENV, redis, repository: repo, emailProvider: null },
+    );
+    expect(unconsented.status).toBe(201);
+    expect(repo.leads[0].intent).toBe("save_report");
+    expect(repo.leads[0].consentConsultationContact).toBe(false);
+    expect(repo.leads[0].consentPriceDropUpdates).toBe(false);
+
+    // Explicit opt-in in high savings band records consultation intent and consent.
+    const consented = await createAndDeliverReport(
+      validPayload({
+        idempotencyKey: "consent-check-2-12345678",
+        intent: "consultation",
+        consentConsultationContact: true,
+        consentPriceDropUpdates: true, // wrong band -> forced false server-side
+        workloads: [highWorkload],
+      }),
+      new Headers({ "x-test-ip": "203.0.113.71" }),
+      { env: TEST_ENV, redis, repository: repo, emailProvider: null },
+    );
+    expect(consented.status).toBe(201);
+    expect(repo.leads[1].intent).toBe("consultation");
+    expect(repo.leads[1].consentConsultationContact).toBe(true);
+    expect(repo.leads[1].consentPriceDropUpdates).toBe(false);
   });
 });
