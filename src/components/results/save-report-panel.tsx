@@ -43,12 +43,6 @@ export function SaveReportPanel({
   controls: Record<string, OptimizationControls>;
 }) {
   const band = report.savingsBand;
-  const defaultIntent: LeadIntent =
-    band === "high"
-      ? "consultation"
-      : band === "low"
-        ? "price_drop"
-        : "save_report";
 
   const [open, setOpen] = useState(false);
   const [email, setEmail] = useState("");
@@ -56,10 +50,8 @@ export function SaveReportPanel({
   const [role, setRole] = useState("");
   const [spendBand, setSpendBand] = useState<SpendBand | "">("");
   const [consentDelivery, setConsentDelivery] = useState(true);
-  const [consentConsultation, setConsentConsultation] = useState(
-    band === "high",
-  );
-  const [consentPriceDrop, setConsentPriceDrop] = useState(band === "low");
+  const [consentConsultation, setConsentConsultation] = useState(false);
+  const [consentPriceDrop, setConsentPriceDrop] = useState(false);
 
   const [submitting, setSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -108,6 +100,14 @@ export function SaveReportPanel({
     setSubmitting(true);
     setErrorMessage(null);
 
+    const effectiveConsultation = band === "high" && consentConsultation;
+    const effectivePriceDrop = band === "low" && consentPriceDrop;
+    const selectedIntent: LeadIntent = effectiveConsultation
+      ? "consultation"
+      : effectivePriceDrop
+        ? "price_drop"
+        : "save_report";
+
     try {
       const response = await fetch("/api/reports", {
         method: "POST",
@@ -118,11 +118,10 @@ export function SaveReportPanel({
           company: company.trim() || undefined,
           role: role.trim() || undefined,
           monthlySpendBand: spendBand || null,
-          intent: defaultIntent,
+          intent: selectedIntent,
           consentReportDelivery: consentDelivery,
-          consentConsultationContact:
-            band === "high" ? consentConsultation : false,
-          consentPriceDropUpdates: band === "low" ? consentPriceDrop : false,
+          consentConsultationContact: effectiveConsultation,
+          consentPriceDropUpdates: effectivePriceDrop,
           workloads,
           controls,
         }),

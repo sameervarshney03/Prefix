@@ -53,6 +53,119 @@ function BrandLockup() {
 }
 
 /**
+ * Renders the default 1200x630 PNG social preview card for the Prefix homepage.
+ */
+export function renderHomeOgImage(): ImageResponse {
+  return new ImageResponse(
+    <div
+      style={{
+        width: "100%",
+        height: "100%",
+        display: "flex",
+        flexDirection: "column",
+        justifyContent: "space-between",
+        padding: "64px 72px",
+        background: "#f8f9f5",
+        color: "#172c28",
+        fontFamily: "sans-serif",
+        border: "12px solid #143d32",
+      }}
+    >
+      <div
+        style={{
+          display: "flex",
+          flexDirection: "row",
+          justifyContent: "space-between",
+          alignItems: "center",
+        }}
+      >
+        <BrandLockup />
+        <div
+          style={{
+            display: "flex",
+            fontSize: 16,
+            fontWeight: 700,
+            letterSpacing: 2,
+            color: "#087451",
+            background: "#e7f3ec",
+            border: "1px solid #b9dac7",
+            borderRadius: 6,
+            padding: "10px 16px",
+          }}
+        >
+          LLM COST OPTIMIZER
+        </div>
+      </div>
+
+      <div
+        style={{
+          display: "flex",
+          flexDirection: "column",
+          gap: 18,
+        }}
+      >
+        <div
+          style={{
+            display: "flex",
+            fontSize: 64,
+            fontWeight: 700,
+            letterSpacing: -2.4,
+            lineHeight: 1.08,
+            color: "#172c28",
+          }}
+        >
+          Your AI bill could be smaller.
+        </div>
+        <div
+          style={{
+            display: "flex",
+            fontSize: 26,
+            lineHeight: 1.35,
+            color: "#5c6b65",
+            maxWidth: 920,
+          }}
+        >
+          Compare 18 verified models across six providers with deterministic
+          caching, batch, and routing math.
+        </div>
+      </div>
+
+      <div
+        style={{
+          display: "flex",
+          flexDirection: "row",
+          justifyContent: "space-between",
+          alignItems: "center",
+          borderTop: "2px solid #dce3dc",
+          paddingTop: 22,
+        }}
+      >
+        <div
+          style={{
+            display: "flex",
+            fontSize: 20,
+            fontWeight: 600,
+            color: "#143d32",
+          }}
+        >
+          Spend less on AI. See exactly how.
+        </div>
+        <div
+          style={{
+            display: "flex",
+            fontSize: 18,
+            color: "#5c6b65",
+          }}
+        >
+          prefix-iota.vercel.app
+        </div>
+      </div>
+    </div>,
+    { ...OG_IMAGE_SIZE },
+  );
+}
+
+/**
  * Renders a 1200x630 PNG social preview card using Next.js `ImageResponse`.
  * Every multi-child container explicitly sets `display: "flex"` and `flexDirection`
  * for strict Satori compatibility. No private customer data is ever passed in.

@@ -201,13 +201,17 @@ export async function createAndDeliverReport(
   const workloadsSnapshot = buildSanitizedWorkloadSnapshots(input.workloads);
   const reportSnapshot = buildPublicReportSnapshot(input.workloads, computed);
 
-  // Determine server-side consent alignment without letting client manipulate savings band.
+  // Enforce server-side intent and optional consent consistency against server-computed band.
+  const effectiveConsultationConsent =
+    computed.savingsBand === "high" && input.consentConsultationContact;
+  const effectivePriceDropConsent =
+    computed.savingsBand === "low" && input.consentPriceDropUpdates;
   const effectiveIntent =
-    input.intent === "consultation" && computed.savingsBand === "high"
+    input.intent === "consultation" && effectiveConsultationConsent
       ? "consultation"
-      : input.intent === "price_drop" && computed.savingsBand === "low"
+      : input.intent === "price_drop" && effectivePriceDropConsent
         ? "price_drop"
-        : input.intent;
+        : "save_report";
 
   // 5. Persist report + private lead atomically (idempotency-key locked).
   const repository =
@@ -239,8 +243,8 @@ export async function createAndDeliverReport(
         monthlySpendBand: input.monthlySpendBand,
         intent: effectiveIntent,
         consentReportDelivery: input.consentReportDelivery,
-        consentConsultationContact: input.consentConsultationContact,
-        consentPriceDropUpdates: input.consentPriceDropUpdates,
+        consentConsultationContact: effectiveConsultationConsent,
+        consentPriceDropUpdates: effectivePriceDropConsent,
       },
     });
   } catch (error) {

@@ -140,6 +140,25 @@ export function readReportsWriteConfig(
     };
   }
 
+  try {
+    const parsedRedisUrl = new URL(upstashRedisRestUrl);
+    if (
+      parsedRedisUrl.protocol !== "https:" &&
+      parsedRedisUrl.hostname !== "localhost" &&
+      parsedRedisUrl.hostname !== "127.0.0.1"
+    ) {
+      return {
+        ok: false,
+        reason: "UPSTASH_REDIS_REST_URL must use HTTPS in production.",
+      };
+    }
+  } catch {
+    return {
+      ok: false,
+      reason: "UPSTASH_REDIS_REST_URL is not a valid URL.",
+    };
+  }
+
   if (rateLimitSecret.length < 16) {
     return {
       ok: false,
