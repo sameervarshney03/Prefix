@@ -141,3 +141,47 @@ test("malformed public report link returns 404 page safely", async ({
     page.getByRole("heading", { name: /couldn't find that report/i }),
   ).toBeVisible();
 });
+
+test("hero removes reassurance row and keeps layout clean across desktop and mobile", async ({
+  page,
+}) => {
+  for (const [width, height] of [
+    [1440, 900],
+    [360, 800],
+  ] as const) {
+    await page.setViewportSize({ width, height });
+    await page.goto("/");
+    const hero = page.locator(".hero");
+    await expect(hero).toBeVisible();
+    await expect(hero).not.toContainText("Free to use");
+    await expect(hero).not.toContainText("No login required");
+    await expect(hero).not.toContainText("Your data stays local");
+    await expect(page.locator(".trust")).toHaveCount(0);
+    await expect(
+      hero.getByRole("link", { name: /Analyze my costs/ }),
+    ).toBeVisible();
+    await expect(
+      hero.getByRole("link", { name: /Try an example/ }),
+    ).toBeVisible();
+    expect(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= window.innerWidth,
+      ),
+    ).toBe(true);
+  }
+});
+
+test("opengraph-image endpoint returns valid 1200x630 PNG response", async ({
+  request,
+}) => {
+  const res = await request.get("/report/invalid-short-id/opengraph-image");
+  expect(res.status()).toBe(200);
+  expect(res.headers()["content-type"]).toContain("image/png");
+  const buf = await res.body();
+  expect(buf.length).toBeGreaterThan(5_000);
+  expect(Array.from(buf.subarray(0, 8))).toEqual([
+    137, 80, 78, 71, 13, 10, 26, 10,
+  ]);
+  expect(buf.readUInt32BE(16)).toBe(1200);
+  expect(buf.readUInt32BE(20)).toBe(630);
+});
