@@ -235,8 +235,13 @@ Playwright uses dedicated port `4327` (`reuseExistingServer: false`) so it never
   - Live browser check confirmed extraction and review worked end-to-end.
   - After running `supabase/migrations/202612230002_grant_service_role_select.sql`, read-only production-server checks against an existing saved report returned: `GET /api/reports/[publicId]` HTTP `200` (no `email` or `company` keys), `GET /report/[publicId]` HTTP `200` with `og:image` and `twitter:image` meta tags, and `GET /report/[publicId]/opengraph-image` HTTP `200` (`image/png`, `44,828` bytes, valid PNG signature, `1200×630`). Preview saved to `test-results/og-preview.png` and visually inspected.
   - Real Playwright download check against an existing saved report on the local production server confirmed clicking **Download image** downloaded `prefix-savings-report.png` (`42,303` bytes, valid PNG signature, `1200×630`, `"Savings image downloaded."` status with zero alerts) and that both desktop (`1440×900`) and mobile (`360×800`) public report layouts have no horizontal overflow.
-  - Not yet verified in a deployed production environment or under real concurrent Redis load.
+  - Earlier read-only checks on `2026-12-23` had not covered deployed `POST` flows or concurrent Redis load.
+- **Manual production verification (2026-12-24, `https://prefix-iota.vercel.app/`):**
+  - Confirmed manually by me in Chrome Incognito that the production application works.
+  - Ran a single mobile Lighthouse audit in Chrome Incognito on the production Vercel deployment (`2026-12-24`): **Performance `99/100`**, **Accessibility `93/100`**, **Best Practices `100/100`**, **SEO `100/100`**. These are observed results from one run and may vary across runs.
+  - Recorded and uploaded the product walkthrough video: https://youtu.be/xpSXjb2rwLg.
+  - Manual checks are separate from the automated Vitest (`119`) and Playwright (`31`) suites above.
 
 ## Environment notes
 
-Windows reserves ports `2998–3097`, including Next.js default port `3000`. Use `npm run dev` (port `4317`). On GitHub Actions (`.github/workflows/ci.yml`), the latest pushed commit `ebd1caf` passed workflow run `51375204913` (`completed` / `success`). The reconciliation changes in the current working tree have not been committed or pushed yet.
+Windows reserves ports `2998–3097`, including Next.js default port `3000`. Use `npm run dev` (port `4317`). On GitHub Actions (`.github/workflows/ci.yml`), the latest pushed commit `b39dec7` passed workflow run `51412354185` (`completed` / `success`). The Day 6 documentation updates in the current working tree have not been committed or pushed yet.

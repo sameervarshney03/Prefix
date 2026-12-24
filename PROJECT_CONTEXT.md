@@ -2,7 +2,7 @@
 
 ## Product and scope
 
-Prefix: “Spend less on AI. See exactly how.” Free transparent LLM cost optimizer for fictional Meterline. User development window: 19–24 Dec 2026. **Phases 1–5 implemented and deployed at `https://prefix-iota.vercel.app/` (local integrations verified; live production POST/email/Lighthouse checks still pending).**
+Prefix: “Spend less on AI. See exactly how.” Free transparent LLM cost optimizer for fictional Meterline. User development window: 19–24 Dec 2026. **Days 1–6 completed and deployed at `https://prefix-iota.vercel.app/` (demo video uploaded; mobile Lighthouse audited; 2 customer conversations still missing).**
 
 ## Stack and structure
 
@@ -14,7 +14,7 @@ Landing sections and anchor navigation; 18 priced models across six providers; m
 
 ## Decisions and limitations
 
-Live AI intake (`POST /api/intake`), Supabase report persistence (`POST /api/reports`), saved report loading (`/report/[publicId]`), dynamic `1200×630` Open Graph images, downloadable report PNG (`prefix-savings-report.png`), Resend test email (own-account address), and Nodemailer Gmail SMTP external delivery (note: **landed in spam**) are verified locally via `.env.local`. Read-only HTTP checks confirmed `https://prefix-iota.vercel.app/` responds `200` on `/`, `404` on `/report/invalid-short-id`, and `200 image/png` on `/report/invalid-short-id/opengraph-image`. End-to-end production `POST` flows, custom-domain email deliverability (SPF/DKIM/DMARC), mobile Lighthouse checks, and demo video remain pending. Prices are checked snapshots; `GPT-4o` stays unsupported until verified pricing is added. The 20% Meterline commitment is hypothetical and shown separately. No analytics SDK or live traffic exists yet.
+Live AI intake (`POST /api/intake`), Supabase report persistence (`POST /api/reports`), saved report loading (`/report/[publicId]`), dynamic `1200×630` Open Graph images, downloadable report PNG (`prefix-savings-report.png`), Resend test email (own-account address), and Nodemailer Gmail SMTP external delivery (note: **landed in spam**) were verified locally via `.env.local`. On `2026-12-24`, I manually confirmed the production deployment at `https://prefix-iota.vercel.app/` working in Chrome Incognito, ran a single mobile Lighthouse audit (Performance `99/100`, Accessibility `93/100`, Best Practices `100/100`, SEO `100/100`; may vary across runs), and uploaded the demo video (`https://youtu.be/xpSXjb2rwLg`). Custom-domain email deliverability (SPF/DKIM/DMARC), automatic future price-drop alert emails, and 2 remaining customer conversations remain open. Prices are checked snapshots; `GPT-4o` stays unsupported until verified pricing is added. The 20% Meterline commitment is hypothetical and shown separately. No analytics SDK or live traffic exists yet.
 
 ## Run
 
@@ -34,13 +34,13 @@ Live AI intake (`POST /api/intake`), Supabase report persistence (`POST /api/rep
 - [x] IP limits, maximum input, hard $5/day spend cap with concurrent-safe atomic Redis Lua storage (verified live locally against Upstash Redis; production `POST` check on Vercel still pending).
 - [x] Backend lead/report storage, optional company/role/spend, transactional email (Supabase persistence, Resend own-account delivery, and Nodemailer Gmail SMTP external delivery verified locally; Gmail SMTP landed in spam — custom-domain auth and production email test still pending).
 - [x] Unique public redacted URLs, dynamic OG image and Twitter/X tags (verified locally including `1200×630` PNG, plus live `404` and OG PNG `200` on `https://prefix-iota.vercel.app/`; full deployed report link preview check pending).
-- [x] Live deployed URL (`https://prefix-iota.vercel.app/` serves `/` `200`, invalid report `404`, and OG PNG `200`); [ ] mobile Lighthouse >=85 performance, >=90 accessibility/best practices and live production `POST`/email verification.
-- [x] Public repo, green remote CI (`51375204913` on `ebd1caf`), README 3+ screenshots; [ ] demo video link.
-- [ ] Six honest daily build entries (Days 1–5 complete, Day 6 pending); commits on **5 distinct calendar days** met (`Dec 19–23`).
+- [x] Live deployed URL (`https://prefix-iota.vercel.app/`, confirmed working in Chrome Incognito) and mobile Lighthouse audit (`99` perf, `93` a11y, `100` BP, `100` SEO on `2026-12-24`, single run).
+- [x] Public repo, green remote CI (`51412354185` on `b39dec7`), README 7 screenshots, and demo video (`https://youtu.be/xpSXjb2rwLg`).
+- [x] Six honest daily build entries (`Dec 19–24`); commits on **6 distinct calendar days** (`Dec 19–24` once Day 6 doc commit is pushed).
 - [x] RETRO five answers of 150–400 words each; my own reflection.
 - [x] GTM and UNIT_ECONOMICS 300–700 words each; METRICS 200–500.
-- [ ] Three real customer conversations, 150–300 words each with required details and 3+ quotes.
+- [ ] Three real customer conversations, 150–300 words each with required details and 3+ quotes (1 of 3 complete in `CUSTOMER_CONVERSATIONS.md`).
 
 ## Exact next phase
 
-Day 6: commit and push the latest updates, verify live `POST /api/intake` and `POST /api/reports` in incognito on `https://prefix-iota.vercel.app/`, verify custom-domain email delivery if available, measure mobile Lighthouse scores (`>=85` perf, `>=90` a11y/BP), record demo video, add demo link to `README.md`, and complete Day 6 `BUILD_LOG.md` plus the 2 remaining customer conversations.
+Development window complete. Remaining submission blocker: conduct and add **2 more genuine customer conversations** in `CUSTOMER_CONVERSATIONS.md` before final submission. Future product work if continued: real workload quality benchmarks and verified custom-domain email deliverability.

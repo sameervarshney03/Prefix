@@ -82,3 +82,16 @@ Live local check: Resend delivered a test email to my own Resend account address
 - Read-only HTTP checks confirmed the Vercel deployment at `https://prefix-iota.vercel.app/` serves `/` (`200`), `/report/invalid-short-id` (`404`), and `/report/invalid-short-id/opengraph-image` (`200 image/png`). Production `POST` flows, live email delivery, and mobile Lighthouse scores remain pending manual verification.
 - Fixed three items from the pre-submission audit: defaulted optional consultation and price-drop consent checkboxes to `false` with server-side intent/consent consistency, validated `UPSTASH_REDIS_REST_URL` as HTTPS in `readReportsWriteConfig()`, and added default homepage `openGraph`/`twitter` metadata plus a static `1200×630` card (`src/app/opengraph-image.tsx`) without overriding report-specific previews.
 - Refreshed `docs/screenshots/` from the current production build using example workloads (no emails, credentials, or private report IDs).
+
+## 2026-12-24 — Day 6 verification & submission prep
+
+I checked the deployed app at `https://prefix-iota.vercel.app/` in Chrome Incognito and confirmed it works manually. I also ran one mobile Lighthouse audit in Chrome Incognito against the production Vercel deployment:
+
+- Performance: `99/100`
+- Accessibility: `93/100`
+- Best Practices: `100/100`
+- SEO: `100/100`
+
+Those scores reflect a single run and can vary across runs. Manual production verification is kept separate from the automated suite (`119` Vitest unit tests + `31` Playwright browser tests = `150` total, all mocking external services).
+
+I recorded and uploaded the walkthrough video to YouTube (`https://youtu.be/xpSXjb2rwLg`), updated `README.md`, `BUILD_LOG.md`, `TESTS.md`, and `PROJECT_CONTEXT.md`, and reviewed the repository before pushing. Known limitations remain unchanged: the local Gmail SMTP test email landed in spam (production inbox deliverability with a verified custom domain is untested), quality tiers are unbenchmarked judgments, automatic price-drop alert emails aren't built, and `CUSTOMER_CONVERSATIONS.md` still has only 1 of 3 required interviews.

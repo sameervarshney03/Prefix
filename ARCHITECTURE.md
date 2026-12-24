@@ -126,5 +126,5 @@ flowchart LR
 
 **Not yet implemented:**
 
-- **Production verification & deliverability:** Run live incognito checks on `https://prefix-iota.vercel.app/` (extraction, report persistence, email delivery, social previews, mobile Lighthouse) and configure a custom sending domain with SPF/DKIM/DMARC.
+- **Email deliverability:** Custom-domain authentication (SPF/DKIM/DMARC) and verified production inbox deliverability remain open items after the local Gmail SMTP test email landed in spam.
 - **At 10,000 reports/day:** Stateless route handlers behind CDN caching for immutable report pages and versioned pricing snapshots; indexed Postgres lookups and idempotent report/email writes; background queue for email retries; shared Upstash Redis sized for peak rate-limit and budget traffic; structured telemetry (real token usage vs. conservative reservations) and alert thresholds; explicit data retention policies. Measure actual traffic before adding queues or read replicas.

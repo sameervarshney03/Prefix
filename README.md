@@ -6,7 +6,7 @@ Prefix helps developers, engineering leads, and founders understand where their 
 
 LLM bills are hard to audit across providers because token rates, long-context thresholds, prompt caching, and batch discounts behave differently on every model. Spreadsheets quickly get stale or double-count overlapping optimizations. Prefix calculates one reproducible baseline and compares complete strategy costs so you can see where savings actually come from.
 
-## What works today (through Day 5)
+## What works today (through Day 6)
 
 - Manual multi-line workload builder (up to 20 workloads) with React Hook Form, Zod validation, and `localStorage` draft recovery.
 - Optional plain-English workload intake (`POST /api/intake`) powered by Google Gemini `gemini-3.5-flash-lite` with an editable review screen, `Explicit` / `Converted` / `Inferred` / `Missing` badges, and manual fallback.
@@ -18,15 +18,36 @@ LLM bills are hard to audit across providers because token rates, long-context t
 - Public redacted report URLs (`/report/[publicId]`, `GET /api/reports/[publicId]`) with `noindex` headers and dynamic `1200×630` Open Graph / Twitter preview images (`opengraph-image.tsx`).
 - Abuse protection via Upstash Redis Lua scripts: intake rate limit (`5/10m/IP`) + daily micro-USD LLM spend cap (default `$4.50/day`, max `$5.00/day`), plus report rate limit (`5/10m/IP`), recipient email cooldown (`1/10m`), and daily email cap (`100/day`).
 
-Deployed at `https://prefix-iota.vercel.app/` (read-only checks confirmed `/` `200`, invalid report `404`, and OG PNG `200`). Not verified in production yet: end-to-end production `POST` flows (intake, report creation, live email), measured mobile Lighthouse scores, custom-domain email authentication (SPF/DKIM/DMARC), and automatic future price-drop alert emails.
+Deployed at `https://prefix-iota.vercel.app/` (verified working in Chrome Incognito with a mobile Lighthouse audit on 24 December 2026; read-only HTTP checks confirmed `/` `200`, invalid report `404`, and OG PNG `200`). Still pending or not built: custom-domain email authentication (SPF/DKIM/DMARC), broader customer research, and automatic future price-drop alert emails.
 
 **Email & SMTP limitations:** In local testing, Resend delivered to my own account email (`onboarding@resend.dev`) and Nodemailer Gmail SMTP delivered to an external recipient, **though the Gmail SMTP message landed in spam**. SMTP also has no native server-side idempotency (duplicate sends are blocked by the database `idempotency_key` and Redis cooldowns), a socket drop after `DATA` leaves delivery status uncertain, and Nodemailer requires the Node.js runtime.
 
-## Screenshots and links
+## Links and screenshots
 
-- **Live deployment URL:** https://prefix-iota.vercel.app/ (homepage, `404` invalid report handling, and PNG OG rendering respond live; production `POST` API, email delivery, and mobile Lighthouse checks remain to be executed by hand).
+- **Live application:** https://prefix-iota.vercel.app/
+- **GitHub:** https://github.com/sameervarshney03/Prefix
+- **Demo video:** https://youtu.be/xpSXjb2rwLg
 
 ### Demo Video
+
+[Watch the Prefix product walkthrough on YouTube](https://youtu.be/xpSXjb2rwLg)
+
+### Performance
+
+Observed results from a single mobile Lighthouse audit (scores may vary across runs):
+
+- **Date:** 24 December 2026
+- **Environment:** Production Vercel deployment (`https://prefix-iota.vercel.app/`)
+- **Device:** Mobile
+- **Browser:** Chrome Incognito
+- **Tool:** Lighthouse
+
+| Category       | Score   |
+| -------------- | ------- |
+| Performance    | 99/100  |
+| Accessibility  | 93/100  |
+| Best Practices | 100/100 |
+| SEO            | 100/100 |
 
 ### Screenshots
 
