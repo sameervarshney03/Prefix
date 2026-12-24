@@ -238,10 +238,10 @@ Playwright uses dedicated port `4327` (`reuseExistingServer: false`) so it never
   - Earlier read-only checks on `2026-12-23` had not covered deployed `POST` flows or concurrent Redis load.
 - **Manual production verification (2026-12-24, `https://prefix-iota.vercel.app/`):**
   - Confirmed manually by me in Chrome Incognito that the production application works.
-  - Ran a single mobile Lighthouse audit in Chrome Incognito on the production Vercel deployment (`2026-12-24`): **Performance `99/100`**, **Accessibility `93/100`**, **Best Practices `100/100`**, **SEO `100/100`**. These are observed results from one run and may vary across runs.
+  - Ran a single mobile Lighthouse audit in Chrome Incognito on the production Vercel deployment (`2026-12-24`): **Performance `99/100`**, **Accessibility `93/100`**, **Best Practices `100/100`**, **SEO `100/100`**. Screenshot saved at `docs/screenshots/lighthouse-mobile.png`. These are observed results from one run and may vary across runs.
   - Recorded and uploaded the product walkthrough video: https://youtu.be/xpSXjb2rwLg.
   - Manual checks are separate from the automated Vitest (`119`) and Playwright (`31`) suites above.
 
 ## Environment notes
 
-Windows reserves ports `2998–3097`, including Next.js default port `3000`. Use `npm run dev` (port `4317`). On GitHub Actions (`.github/workflows/ci.yml`), the latest pushed commit `b39dec7` passed workflow run `51412354185` (`completed` / `success`). The Day 6 documentation updates in the current working tree have not been committed or pushed yet.
+Windows reserves ports `2998–3097`, including Next.js default port `3000`. Use `npm run dev` (port `4317`). On GitHub Actions (`.github/workflows/ci.yml`), the latest pushed commit `2825420` passed workflow run `51516065977` (`completed` / `success`). The final documentation pass and Lighthouse screenshot in the current working tree are being prepared for push.

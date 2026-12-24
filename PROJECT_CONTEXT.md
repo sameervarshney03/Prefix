@@ -2,7 +2,7 @@
 
 ## Product and scope
 
-Prefix: “Spend less on AI. See exactly how.” Free transparent LLM cost optimizer for fictional Meterline. User development window: 19–24 Dec 2026. **Days 1–6 completed and deployed at `https://prefix-iota.vercel.app/` (demo video uploaded; mobile Lighthouse audited; 2 customer conversations still missing).**
+Prefix: “Spend less on AI. See exactly how.” Free transparent LLM cost optimizer for fictional Meterline. User development window: 19–24 Dec 2026. **Days 1–6 completed and deployed at `https://prefix-iota.vercel.app/` (demo video uploaded; mobile Lighthouse screenshot added; 1 of 3 full customer interviews completed, with additional outreach documented separately).**
 
 ## Stack and structure
 
@@ -35,12 +35,12 @@ Live AI intake (`POST /api/intake`), Supabase report persistence (`POST /api/rep
 - [x] Backend lead/report storage, optional company/role/spend, transactional email (Supabase persistence, Resend own-account delivery, and Nodemailer Gmail SMTP external delivery verified locally; Gmail SMTP landed in spam — custom-domain auth and production email test still pending).
 - [x] Unique public redacted URLs, dynamic OG image and Twitter/X tags (verified locally including `1200×630` PNG, plus live `404` and OG PNG `200` on `https://prefix-iota.vercel.app/`; full deployed report link preview check pending).
 - [x] Live deployed URL (`https://prefix-iota.vercel.app/`, confirmed working in Chrome Incognito) and mobile Lighthouse audit (`99` perf, `93` a11y, `100` BP, `100` SEO on `2026-12-24`, single run).
-- [x] Public repo, green remote CI (`51412354185` on `b39dec7`), README 7 screenshots, and demo video (`https://youtu.be/xpSXjb2rwLg`).
-- [x] Six honest daily build entries (`Dec 19–24`); commits on **6 distinct calendar days** (`Dec 19–24` once Day 6 doc commit is pushed).
+- [x] Public repo, green remote CI (`51516065977` on `2825420`), README 8 screenshots (including `lighthouse-mobile.png`), and demo video (`https://youtu.be/xpSXjb2rwLg`).
+- [x] Six honest daily build entries (`Dec 19–24`); commits on **6 distinct calendar days** (`Dec 19–24`).
 - [x] RETRO five answers of 150–400 words each; my own reflection.
 - [x] GTM and UNIT_ECONOMICS 300–700 words each; METRICS 200–500.
-- [ ] Three real customer conversations, 150–300 words each with required details and 3+ quotes (1 of 3 complete in `CUSTOMER_CONVERSATIONS.md`).
+- [ ] Three real customer conversations, 150–300 words each with required details and 3+ quotes (1 completed interview with M.P.; 2 anonymous outreach notes and limitations recorded separately without counting them as interviews).
 
 ## Exact next phase
 
-Development window complete. Remaining submission blocker: conduct and add **2 more genuine customer conversations** in `CUSTOMER_CONVERSATIONS.md` before final submission. Future product work if continued: real workload quality benchmarks and verified custom-domain email deliverability.
+Development window complete. Remaining assignment gap: **1 of 3 completed customer interviews** (`CUSTOMER_CONVERSATIONS.md`). Future priorities if continued: additional developer interviews across spend tiers, real workload quality benchmarks, and verified custom-domain email deliverability.
