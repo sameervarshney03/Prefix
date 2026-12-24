@@ -35,6 +35,32 @@ His move to a newer model generation coincided with lower expenditure even thoug
 
 I used this feedback to evaluate cache benefits and costs for each model, explain quality trade-offs with task-specific evidence, and say plainly when a workload has little to save. His concern about output quality also suggests a future live side-by-side prompt comparison; I have not built that feature.
 
-## Conversation 2
+## Additional Customer Outreach
 
-## Conversation 3
+### Developer Outreach — Model Selection
+
+I reached out to a developer working on optimizing Claude usage through a proxy, particularly around repeated context and unnecessary model expenditure.
+
+The brief response highlighted an approach involving log analysis and comparing tasks across different models and reasoning effort levels.
+
+This gave me an additional direction to explore with Prefix. Price comparisons alone cannot establish whether a cheaper model is suitable for a particular workload. Evaluating representative tasks across models could provide stronger evidence for recommendations.
+
+I followed up with questions about monthly API expenditure, quality trade-offs and workloads responsible for excessive token consumption. I did not receive further answers before the submission deadline.
+
+### Developer Outreach — Prompt Caching
+
+I contacted another developer who had publicly discussed resolving prompt caching issues.
+
+After receiving an initial response, I asked about the APIs being used, approximate monthly expenditure, how the caching issue was discovered, the resulting savings and what would make an optimization recommendation trustworthy.
+
+I did not receive substantive answers to these questions before submission.
+
+The outreach helped me identify questions for future research, particularly how developers verify that caching is working and how they distinguish theoretical savings from actual reductions in their bills.
+
+## Research Limitations
+
+I reached out to multiple developers during the assignment window. I did not obtain explicit permission to reproduce the additional private exchanges in full, so I have kept the outreach notes anonymous and excluded identifying details and private message transcripts.
+
+Some follow-up questions remained unanswered within the submission window. I completed one detailed customer interview and recorded the additional outreach separately.
+
+With more time, I would prioritize interviewing developers across different spending ranges and comparing Prefix's recommendations against their actual usage data.
