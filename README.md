@@ -2,6 +2,10 @@
 
 Prefix helps developers, engineering leads, and founders understand where their LLM API budget goes and compare cheaper, technically eligible setups before changing production traffic. It combines a verified 18-model pricing catalog, deterministic optimization math, optional plain-English workload extraction, and saveable shareable reports. Meterline is a fictional company for the Credex Round 1 assignment.
 
+- **Live Application:** https://prefix-iota.vercel.app/
+- **Demo Video:** https://youtu.be/xpSXjb2rwLg
+- **GitHub Repository:** https://github.com/sameervarshney03/Prefix
+
 ## What problem it solves
 
 LLM bills are hard to audit across providers because token rates, long-context thresholds, prompt caching, and batch discounts behave differently on every model. Spreadsheets quickly get stale or double-count overlapping optimizations. Prefix calculates one reproducible baseline and compares complete strategy costs so you can see where savings actually come from.
@@ -22,32 +26,26 @@ Deployed at `https://prefix-iota.vercel.app/` (verified working in Chrome Incogn
 
 **Email & SMTP limitations:** In local testing, Resend delivered to my own account email (`onboarding@resend.dev`) and Nodemailer Gmail SMTP delivered to an external recipient, **though the Gmail SMTP message landed in spam**. SMTP also has no native server-side idempotency (duplicate sends are blocked by the database `idempotency_key` and Redis cooldowns), a socket drop after `DATA` leaves delivery status uncertain, and Nodemailer requires the Node.js runtime.
 
-## Links and screenshots
-
-- **Live application:** https://prefix-iota.vercel.app/
-- **GitHub:** https://github.com/sameervarshney03/Prefix
-- **Demo video:** https://youtu.be/xpSXjb2rwLg
+## Demo and verification
 
 ### Demo Video
 
-[Watch the Prefix product walkthrough on YouTube](https://youtu.be/xpSXjb2rwLg)
+[Watch the complete Prefix product walkthrough on YouTube](https://youtu.be/xpSXjb2rwLg)
 
-### Performance
+The walkthrough demonstrates workload configuration, AI-assisted input, deterministic cost calculations, model comparison, optimization strategies, scenario simulation, report generation and sharing.
 
-Observed results from a single mobile Lighthouse audit (scores may vary across runs):
+### Mobile Lighthouse Performance
 
-- **Date:** 24 December 2026
-- **Environment:** Production Vercel deployment (`https://prefix-iota.vercel.app/`)
-- **Device:** Mobile
-- **Browser:** Chrome Incognito
-- **Tool:** Lighthouse
-
-| Category       | Score   |
-| -------------- | ------- |
-| Performance    | 99/100  |
-| Accessibility  | 93/100  |
+| Metric         |   Score |
+| -------------- | ------: |
+| Performance    |  99/100 |
+| Accessibility  |  93/100 |
 | Best Practices | 100/100 |
 | SEO            | 100/100 |
+
+These are genuine results from a Chrome Incognito mobile Lighthouse audit against the production Vercel deployment (`https://prefix-iota.vercel.app/`) on 24 December 2026, confirmed by me. Scores represent a single observed audit and may vary between runs.
+
+![Mobile Lighthouse audit on production](docs/screenshots/lighthouse-mobile.png)
 
 ### Screenshots
 
